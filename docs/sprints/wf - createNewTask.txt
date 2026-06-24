@@ -1,0 +1,179 @@
+[Clic sur le bouton "Nouvelle Tâche"]
+                 │
+                 ▼
+Ouvrir la PopUp du formulaire vierge (openDialog("taskCreateForm"))
+                 │
+       ┌─────────┴─────────┐
+       │ Annulation        │ Soumission (updatedData)
+       ▼                   ▼
+  [Rien faire]      Lancer la fonction réseau tryCreateTask(newData)
+                           │
+                 ┌─────────┴─────────┐
+                 │ Échec             │ Succès (201 Created)
+                 ▼                   ▼
+              [Rien]        1. Récupérer l'objet retourné par le serveur (avec son ID)
+                            2. L'ajouter au tableau local : tasksState.push(savedTask)
+                            3. Rafraîchir l'écran (tryFetchTasks())
+                            4. PopUp succès (Vert)
+
+
+[ Écran Principal ]
+       │
+       ▼ (1. Clic sur "+ Ajouter")
+┌────────────────────────────────────────┐
+│  tasksInteractions.js : initTasksEvents │
+└──────────────────┬─────────────────────┘
+                   │
+                   ▼ (2. Requête API GET /categories)
+┌────────────────────────────────────────┐
+│ tryFetchCategories()                   │ ──► [ Serveur Backend ]
+└──────────────────┬─────────────────────┘
+                   │ (3. Retourne la liste des catégories)
+                   ▼
+┌────────────────────────────────────────┐
+│ openDialog("taskCreateForm", ...)       │
+└──────────────────┬─────────────────────┘
+                   │
+                   ▼ (4. Injection HTML & Gestion de la Recherche)
+┌────────────────────────────────────────┐
+│  dialogRouter.js & dialogs.js          │ ◄─── (Saisie du titre, choix)
+└──────────────────┬─────────────────────┘
+                   │
+                   ▼ (5. Soumission du Formulaire : resolve(newData))
+┌────────────────────────────────────────┐
+│ tryCreateTask(result)                  │
+└──────────────────┬─────────────────────┘
+                   │
+                   ▼ (6. Requête API POST /tasks)
+┌────────────────────────────────────────┐
+│ [ Backend : taskController.createTask ] │
+└──────────────────┬─────────────────────┘
+                   │
+                   ▼ (7. Enregistrement en Base de Données)
+┌────────────────────────────────────────┐
+│      Modèle Task (Sequelize / DB)      │
+└────────────────────────────────────────┘
+
+
+WK - CRUD CATEGORIES
+
+[ INTERFACE UTILISATEUR (UI) ]
+              /              |               \
+             /               |                \
+   (Création)             (Lecture)          (Modif / Suppr)
+     Modale                 Bulle              Espace Dédié
+  Tâche / Onglet          Checklist            ou Paramètres
+       │                     │                       │
+       ▼                     ▼                       ▼
+┌──────────────┐      ┌──────────────┐      ┌─────────────────┐
+│ POST /categ  │      │ GET /categ   │      │ PUT ou DELETE   │
+└──────┬───────┘      └──────┬───────┘      └────────┬────────┘
+       │                     │                       │
+       └──────────────┬──────┴───────────────────────┘
+                      ▼
+         [ EXPRESS : Router & Auth Middleware ] 
+                      │  (Vérifie la session / extrait le user_id)
+                      ▼
+         [ SEQUELIZE : categoryController ]
+                      │
+         ┌────────────┴────────────────────────┐
+         ▼ (Interactions Base de Données)       ▼ (Gestion Cascade)
+   ┌───────────┐                         ┌───────────┐
+   │ Table DB  │                         │ Nullifier │
+   │ Category  │                         │  les Tasks│
+   └───────────┘                         └─────┬─────┘
+                                               │ (Si DELETE : category_id
+                                               ▼  devient null sur la tâche)
+                                         ┌───────────┐
+                                         │ Table DB  │
+                                         │   Task    │
+                                         └───────────┘
+
+
+🔄 Détail des 4 flux d'actions (CRUD)
+1. 🟢 CREATE (Création)
+Déclencheur : L'utilisateur clique sur "Créer la catégorie 'Sport'" depuis l'ajout rapide de la tâche, ou utilise un bouton "+" dans un onglet dédié.
+
+Flux : Le frontend envoie un POST au serveur avec le corps { name: "Sport", color: "#64748B" }.
+
+Côté Serveur : Le contrôleur intercepte la demande, associe automatiquement le user_id de la session active, vérifie qu'il n'y a pas de doublon (unique: ['name', 'user_id']), puis fait un Category.create(). Il renvoie la catégorie créée avec son nouvel ID.
+
+2. 🔵 READ (Lecture)
+Déclencheur : À l'ouverture de l'application ou lors du focus sur le champ de recherche de la tâche (affichage de notre bulle checklist).
+
+Flux : Le frontend appelle GET /categories.
+
+Côté Serveur : Pour des raisons de sécurité évidentes, le serveur applique un filtre strict : Category.findAll({ where: { user_id: req.session.userId } }). L'utilisateur ne peut jamais voir ou fouiller dans les catégories d'un autre utilisateur.
+
+3. 🟡 UPDATE (Mise à jour)
+Déclencheur : L'utilisateur souhaite changer la couleur ou corriger une faute d'orthographe sur une catégorie depuis ses réglages.
+
+Flux : Le frontend envoie un PUT /categories/:id avec les nouvelles données.
+
+Côté Serveur : Le contrôleur effectue un Category.update() ciblé sur l'ID, après avoir vérifié que cette catégorie appartient bien au user_id connecté.
+
+4. 🔴 DELETE (Suppression)
+Déclencheur : Une catégorie n'est plus utile, l'utilisateur clique sur l'icône de corbeille.
+
+Flux : Le frontend envoie une requête DELETE /categories/:id.
+
+L'impact magique en cascade : C'est ici que l'architecture de ta base de données prend tout son sens. Comme ton modèle Task possède un champ category_id qui accepte le vide (allowNull: true), Sequelize ou ta base de données SQL va effectuer un SET NULL.
+La catégorie disparaît, mais toutes les tâches associées restent vivantes et basculent automatiquement dans la section "Aucune catégorie". Zéro perte de données !
+
+
+
+[Utilisateur clique sur "Créer une tâche"]
+                 │
+                 ▼
+     ┌───────────────────────┐
+     │  Ouverture de la      │
+     │  PopUp taskCreateForm │
+     └───────────┬───────────┘
+                 │
+                 ▼
+       (Saisie du titre/desc)
+                 │
+                 ▼
+    🔎 Focus / Saisie dans l'input catégorie (Min. 2 caractères)
+                 │
+        ┌────────┴────────┬────────────────────────┐
+        ▼                 ▼                        ▼
+ ┌─────────────┐   ┌─────────────┐          ┌─────────────┐
+ │ CAS 1       │   │ CAS 2       │          │ CAS 3       │
+ │ Aucun match │   │ Match exact │          │ Matchs      │
+ │ (Inconnu)   │   │ (Doublon)   │          │ partiels    │
+ └──────┬──────┘   └──────┬──────┘          └──────┬──────┘
+        │                 │                        │
+        ▼                 ▼                        ▼
+┌──────────────┐   ┌──────────────┐         ┌──────────────┐
+│ Affiche CTA  │   │ Affiche Alerte│         │ Liste de <li>│
+│ "Créer 'X'?" │   │ "Existe déjà"│         │ filtrés      │
+└──────┬───────┘   └──────┬───────┘         └──────┬───────┘
+       │                  │                        │
+       ▼                  ▼                        ▼
+[Clic Créer]       [Clic Valider]           [Clic sur un <li>]
+       │                  │                        │
+       ▼                  │                        ▼
+┌──────────────┐          │                 ┌──────────────┐
+│ Ouvre PopUp  │          │                 │ Affiche le   │
+│ de création  │          │                 │ gros bouton  │
+│ de catégorie │          │                 │ "Confirmer"  │
+└──────┬───────┘          │                 └──────┬───────┘
+       │                  │                        │
+  (Choix couleur)         │                        │
+       │                  │                        │
+       ▼                  ▼                        ▼
+[Validation API] ──> [ hiddenInput.value = ID de la catégorie ]
+                                   │
+                                   ▼
+                  ┌──────────────────────────────────┐
+                  │ 🏷️ activateCategorySticker()     │
+                  │   - Masque la recherche          │
+                  │   - Affiche le Badge Graphique   │
+                  └────────────────┬─────────────────┘
+                                   │
+                                   ▼
+                [ Bouton "Soumettre la tâche" débloqué ]
+                                   │
+                                   ▼
+                [ Fermeture de la PopUp taskCreateForm ]
