@@ -5,7 +5,7 @@
    ========================================================================== */
 
 // IMPORTS DES FONCTIONS D'INTERACTION API
-import { tryCreateCategory } from "./interactions/categoryInteractions";
+import { tryCreateCategory, } from "./interactions/categoryInteractions";
 
 // 1. IMPORTS DES TEMPLATES DE POPUPS
 import { 
@@ -19,7 +19,8 @@ import {
   renderEditFormDialog, 
   renderCreateFormDialog, 
   renderCreateCategoryFormDialog,
-  renderCriteriaFilter, 
+  renderCriteriaFilter,
+  renderCategorySelection, 
 } from "./components/dialogs";
 
 // 2. REGISTRE DES POPUPS (Dictionnaire de correspondance)
@@ -34,7 +35,8 @@ export const dialogRegistry = {
   taskEditForm: renderEditFormDialog, 
   taskCreateForm: renderCreateFormDialog, 
   categoryCreateForm: renderCreateCategoryFormDialog, 
-  criteriaFilter : renderCriteriaFilter, 
+  criteriaFilter :renderCriteriaFilter, 
+  categorySelection : renderCategorySelection, 
 };
 
 /**
@@ -60,7 +62,7 @@ const bodyContainer = document.body;
 /**
  * Ouvre une PopUp de manière dynamique et retourne une Promesse
  */
-export function openDialog(type, title, message, taskId = null) {
+export function openDialog(type, title, message, taskId = null, data = null) {
   return new Promise((resolve) => {
     console.log(`%c[PopUp System] 🚀 openDialog() appelé pour: "${type}" (ID Tâche lié: ${taskId})`, "color: #3b82f6; font-weight: bold;");
 
@@ -92,6 +94,7 @@ export function openDialog(type, title, message, taskId = null) {
     dialogWrapper.className = "dialog-single-wrapper"; 
     
     // On passe taskData à la fonction de rendu pour qu'elle puisse injecter les valeurs par défaut
+    // Note : Pour criteriaFilter, title et message peuvent être détournés ou ignorés selon tes paramètres passés
     dialogWrapper.innerHTML = renderFn(title, message, taskData);
     bodyContainer.appendChild(dialogWrapper);
     console.log(`[PopUp System] 🏛️ Wrapper injecté dans le DOM: "#dialog-wrapper-${type}"`);
@@ -124,9 +127,21 @@ export function openDialog(type, title, message, taskId = null) {
     const confirmEditBtn = document.getElementById("dialog-confirm-edit-btn");
     const closeDetailsBtn = document.getElementById("dialog-close-details-btn");
     
+    // Boutons spécifiques au filtre
+    const criteriaCancelBtn = document.getElementById("criteria-cancel-btn");
+    const criteriaSubmitBtn = document.getElementById("criteria-submit-btn");
+
     if (cancelBtn) {
         cancelBtn.addEventListener("click", () => {
             console.log(`[PopUp System] 🖱️ Clic dētectē sur #dialog-cancel-btn (type: ${type})`);
+            closeDialog(type);
+            resolve(false);
+        });
+    }
+
+    if (criteriaCancelBtn) {
+        criteriaCancelBtn.addEventListener("click", () => {
+            console.log(`[PopUp System] 🖱️ Clic détecté sur #criteria-cancel-btn`);
             closeDialog(type);
             resolve(false);
         });
@@ -533,8 +548,208 @@ export function openDialog(type, title, message, taskId = null) {
             resolve(false); 
         });
     }
+
+
+    // ============================================================
+    // 8. LOGIQUE INTERACTIVE DU MODAL DE FILTRAGE (CRITERIAFILTER)
+    // ============================================================
+    const criteriaFilterForm = document.getElementById("criteria-filter-form");
+    const userCategories = JSON.parse(localStorage.getItem("tasks_categories")) || [];
+
+
+    if (criteriaFilterForm && type === "criteriaFilter") {
+
+        // 1. Écouter le changement des radios (Ton code actuel, inchangé)
+        criteriaFilterForm.addEventListener("change", (e) => {
+            if (e.target.classList.contains('property-radio')) {
+                const radio = e.target;
+                const currentName = radio.name;
+                const siblingRadios = criteriaFilterForm.querySelectorAll(`input[name="${currentName}"]`);
+                siblingRadios.forEach(r => {
+                    const li = r.closest('.criteria-item');
+                    if (li) {
+                        li.classList.remove('border-accent', 'bg-accent/5', 'shadow-xs');
+                        li.classList.add('border-gray-100', 'bg-white');
+                    }
+                });
+                if (radio.checked) {
+                    const activeLi = radio.closest('.criteria-item');
+                    if (activeLi) {
+                        activeLi.classList.remove('border-gray-100', 'bg-white');
+                        activeLi.classList.add('border-accent', 'bg-accent/5', 'shadow-xs');
+                    }
+                }
+            }
+        });
+
+        // 2. Écouter le clic sur le bouton CTA de la catégorie
+        const categoryBtn = document.getElementById("trigger-category-modal-btn");
+        if (categoryBtn) {   
+            categoryBtn.addEventListener("click", () => {
+                const criteriaOverlay = document.getElementById('filter-modal-overlay');
+                if (criteriaOverlay) criteriaOverlay.classList.add('hidden');
+                
+                // Correction 1 : On passe directement la variable sans "data ="
+                openDialog("categorySelection", userCategories)
+                    .then((selectedCategory) => {
+                        if (selectedCategory) {
+                            // On cible le badge textuel du bouton CTA
+                            const badge = categoryBtn.querySelector("span:last-child");
+                            if (badge) {
+                                // Correction 2 : On utilise .name au lieu de .label
+                                badge.textContent = selectedCategory.name;
+                                
+                                // Optionnel pour le design : Appliquer la vraie couleur de la catégorie en fond/texte
+                                badge.style.backgroundColor = `${selectedCategory.color}20`; // 20 = ~12% d'opacité
+                                badge.style.color = selectedCategory.color;
+                                
+                                badge.classList.remove('bg-accent/10', 'text-accent');
+                            }
+                            
+                            // Sauvegarde de l'ID pour la soumission finale
+                            categoryBtn.setAttribute("data-selected-category-id", selectedCategory.id);
+                        }
+                        
+                        if (criteriaOverlay) criteriaOverlay.classList.remove('hidden');
+                    })
+                    .catch(() => {
+                        if (criteriaOverlay) criteriaOverlay.classList.remove('hidden');
+                    });
+            });
+        }
+
+        // 3. Intercepter la soumission (Ton code actuel, inchangé)
+        criteriaFilterForm.addEventListener("submit", (e) => {
+            e.preventDefault();
+            const selectedFilters = {};
+            const checkedRadios = criteriaFilterForm.querySelectorAll(".property-radio:checked");
+            
+            checkedRadios.forEach(radio => {
+                const group = radio.closest(".property-group");
+                if (group) {
+                    const propertyKey = group.getAttribute("data-property-target");
+                    selectedFilters[propertyKey] = radio.value;
+                }
+            });
+
+            // Ajout final : On récupère aussi la catégorie stockée sur le bouton si elle existe
+            const selectedCatId = categoryBtn ? categoryBtn.getAttribute("data-selected-category-id") : null;
+            if (selectedCatId) {
+                selectedFilters["category_id"] = selectedCatId;
+            }
+            
+            closeDialog("criteriaFilter");
+            resolve(selectedFilters);
+        });
+    }
+
+    // =================================================================
+    // 8. LOGIQUE INTERACTIVE DU MODAL DE FILTRAGE (CRITERIAFILTER)
+    // =================================================================
+
+
+    // ======================================================================
+    // 9. LOGIQUE INTERACTIVE DU MODAL DE CATEGORIES (CATEGORYSELECTION)
+    // ======================================================================
+
+    // 1. On valide d'abord le TYPE de modale actuellement traité par openDialog
+    if (type === "categorySelection") {
+
+        console.log("MODALE CATEGORIE SELECTION")
+        
+        // 2. C'est ICI, une fois le wrapper injecté, qu'on cible le formulaire dans le DOM
+        const categoryForm = document.getElementById("category-selection-form");
+        
+        if (categoryForm) {
+            console.log("🚀 Modale Catégories détectée, branchement des événements !");
+
+            categoryForm.addEventListener("change", (e) => {
+
+                    if (e.target.classList.contains('category-radio')) {
+                    categoryForm.querySelectorAll('.category-item').forEach(li => {
+                        li.classList.remove('border-accent', 'bg-white', 'shadow-xs');
+                        li.classList.add('border-gray-100', 'bg-gray-50/50');
+                    });
+                    
+                    const activeLi = e.target.closest('.category-item');
+                    if (activeLi) {
+                        activeLi.classList.remove('border-gray-100', 'bg-gray-50/50');
+                        activeLi.classList.add('border-accent', 'bg-white', 'shadow-xs');
+                    }
+                }
+
+            })
+
+            const cancelBtn = document.getElementById("category-cancel-btn");
+            if (cancelBtn) {
+                cancelBtn.addEventListener("click", () => {
+                    closeDialog("categorySelection");
+                    reject();
+                });
+            }
+
+            categoryForm.addEventListener("submit", (e) => {
+                
+                e.preventDefault();
+                const checkedRadio = categoryForm.querySelector(".category-radio:checked");
+                if (checkedRadio) {
+                    const activeLi = checkedRadio.closest('.category-item');
+
+                    console.log("LI", activeLi)
+
+                    console.log('CHECK SUR UNE CATEGORIE')
+                    
+                    // Extraction ciblée du span contenant le texte du nom
+                    const nameSpan = activeLi ? activeLi.querySelector('span:last-child') : null;
+
+                    console.log("NOM CATEGORIE", nameSpan)
+                    // Extraction de la couleur depuis le style en ligne de la pastille
+                    const colorDot = activeLi ? activeLi.querySelector('span:first-of-type') : null;
+                    const chosenColor = colorDot ? colorDot.style.backgroundColor : '#64748B';
+                    
+                    const categoryData = {
+                        id: checkedRadio.value,
+                        name: nameSpan ? nameSpan.textContent : "Sans titre",
+                        color: chosenColor
+                    };
+
+                    console.log("CATEGORIE CHOISIE", categoryData)
+                    
+                    closeDialog("categorySelection");
+                    resolve(categoryData); // On transmet l'objet complet enrichi
+                } else {
+                    closeDialog("categorySelection");
+                    reject();
+                }
+            });
+        }
+    }
+
+    // ======================================================================
+    // 9. LOGIQUE INTERACTIVE DU MODAL DE CATEGORIES (CATEGORYSELECTION)
+    // ======================================================================
+
   });
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /**
  * Supprime proprement une PopUp spécifique du DOM sans toucher aux autres
@@ -570,7 +785,6 @@ async function handleCategorySubmission(name, color) {
         submitBtn.disabled = true;
 
         const newCategory = await tryCreateCategory({ name, color });
-        // selectCategoryInSticker et closeDropdownPanel devront être définis globalement ou importés si appelés ici
         if (typeof selectCategoryInSticker === "function") selectCategoryInSticker(newCategory.id, newCategory.name, newCategory.color);
         if (typeof closeDropdownPanel === "function") closeDropdownPanel(); 
 
@@ -616,3 +830,6 @@ async function handleCategorySubmission(name, color) {
         };
     }
 }
+
+
+

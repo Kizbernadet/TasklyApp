@@ -11,9 +11,61 @@
 import { 
     getPriorityConfig,  
     getStatusConfig, 
-    formatTaskDeadline
+    formatTaskDeadline, 
 
 } from "../utils/utils";
+
+const CRITERIA_CONFIG = {
+    title: {
+        label: 'Titre (Nom)',
+        options: {
+            asc: { label: 'Nom (A-Z)', css: 'text-gray-700 bg-gray-50' },
+            desc: { label: 'Nom (Z-A)', css: 'text-gray-700 bg-gray-50' }
+        }
+    },
+    status: {
+        label: 'Statut',
+        options: {
+            pending: { label: 'En cours', css: 'text-blue-600 bg-blue-50/50' },
+            completed: { label: 'Terminée', css: 'text-purple-600 bg-purple-50/50' }
+        }
+    },
+    priority: {
+        label: 'Priorité',
+        options: {
+            low: { label: 'Basse', css: 'text-emerald-600 bg-emerald-50' },
+            medium: { label: 'Moyenne', css: 'text-amber-600 bg-amber-50' },
+            high: { label: 'Haute', css: 'text-rose-600 bg-rose-50' }
+        }
+    }, 
+    deadline: {
+        label: 'Date limite',
+        options: {
+            asc: { label: 'La plus proche d\'abord', css: 'text-amber-700 bg-amber-50/50' },
+            desc: { label: 'La plus lointaine d\'abord', css: 'text-amber-700 bg-amber-50/50' }
+        }
+    },
+    created_at: {
+        label: 'Date de création',
+        options: {
+            desc: { label: 'Plus récent au plus ancien', css: 'text-gray-700 bg-gray-50' },
+            asc: { label: 'Plus ancien au plus récent', css: 'text-gray-700 bg-gray-50' }
+        }
+    },
+    updated_at: {
+        label: 'Date de modification',
+        options: {
+            desc: { label: 'Dernière modif d\'abord', css: 'text-gray-700 bg-gray-50' },
+            asc: { label: 'Ancienne modif d\'abord', css: 'text-gray-700 bg-gray-50' }
+        }
+    }, 
+    category_id: {
+        label: 'Catégorie',
+        isCTA: true, // Une clé spéciale pour que ton moteur sache que c'est un bouton
+        buttonText: 'Sélectionner une catégorie...',
+        currentSelection: 'Aucune' // Permettra d'afficher la catégorie active plus tard
+    }
+};
 
 
 /**
@@ -398,77 +450,6 @@ export function renderCreateCategoryFormDialog(defaultName = "") {
   `;
 }
 
-/**
- * Génère le template HTML du modal permettant de choisir les critères de filtrage/tri
- * @param {Array} availableProperties - Liste des propriétés disponibles (ex: ['priority', 'status', 'title'])
- * @param {Object} currentFilterState - L'état actuel du filtre (optionnel, pour pré-remplir)
- * @returns {string} Chaîne HTML du modal
- */
-export function renderCriteriaFilter(availableProperties = [], currentFilterState = {}) {
-    
-    // Génération des options du menu déroulant des propriétés pour le tri/filtre
-    const propertiesOptions = availableProperties.map(prop => {
-        // Traduction ou mise en forme propre pour l'affichage utilisateur
-        let label = prop.replace('_', ' ');
-        if (prop === 'created_at') label = 'Date de création';
-        if (prop === 'priority') label = 'Priorité';
-        if (prop === 'status') label = 'Statut';
-        if (prop === 'title') label = 'Titre (Nom)';
-        if (prop === 'category_id') label = 'Catégorie';
-
-        return `<option value="${prop}">${label.toUpperCase()}</option>`;
-    }).join('');
-
-    return `
-        <div class="fixed inset-0 bg-black/50 backdrop-blur-sm flex justify-center items-center z-50 animate-fadeIn" id="dialog-overlay">
-            <div class="bg-white rounded-2xl p-6 w-11/12 max-w-md shadow-2xl border-t-8 border-accent flex flex-col gap-y-4 text-left">
-                
-                <div class="flex justify-between items-start gap-x-2">
-                    <h2 class="text-xl font-bold text-gray-800">Filtrer & Trier les tâches</h2>
-                    <span class="badge bg-accent text-white text-xs font-semibold uppercase px-2.5 py-1 rounded-md shadow-sm">
-                        Options
-                    </span>
-                </div>
-                
-                <hr class="border-gray-100" />
-                
-                <form id="filter-form" class="flex flex-col gap-y-4">
-                    
-                    <div class="flex flex-col gap-y-1">
-                        <label for="filter-property" class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Critère cible</label>
-                        <select id="filter-property" class="w-full bg-gray-50 text-gray-700 p-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-accent text-sm">
-                            <option value="">-- Choisir un critère --</option>
-                            ${propertiesOptions}
-                        </select>
-                    </div>
-
-                    <div class="flex flex-col gap-y-1">
-                        <label for="filter-value" class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Valeur du filtre (Optionnel)</label>
-                        <input type="text" id="filter-value" placeholder="Ex: high, completed, ou laissez vide pour tout voir" 
-                               class="w-full bg-gray-50 text-gray-700 p-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-accent text-sm" />
-                    </div>
-                    
-                    <div class="flex flex-col gap-y-1">
-                        <label for="filter-order" class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Ordre du Tri</label>
-                        <select id="filter-order" class="w-full bg-gray-50 text-gray-700 p-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-accent text-sm">
-                            <option value="true">Croissant (A-Z, Ancien -> Récent)</option>
-                            <option value="false">Décroissant (Z-A, Récent -> Ancien)</option>
-                        </select>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-3 mt-2">
-                        <button type="button" id="dialog-close-details-btn" class="btn btn-outline border border-gray-300 text-gray-500 rounded-xl p-3 text-sm font-medium hover:bg-gray-50">
-                            Annuler
-                        </button>
-                        <button type="submit" id="dialog-apply-filter-btn" class="btn bg-accent text-white rounded-xl p-3 text-sm font-bold shadow-md hover:opacity-90">
-                            Appliquer
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    `;
-}
 
 /**
  * Logique globale partagée de sélection de priorité (utilisée par les déclencheurs en ligne).
@@ -497,3 +478,190 @@ window.selectPriority = function(value, label, colorClasses, mode = 'create') {
     // Ferme le dropdown proprement en lui enlevant le focus
     document.activeElement.blur();
 };
+
+
+
+/**
+ * Génère le conteneur global (Modal/Dialog) pour l'interface de filtrage.
+ * Version grand format avec polices et espacements agrandis.
+ * * @param {string} contentHTML - Le contenu HTML de la grille à injecter dans le formulaire.
+ * @returns {string} La chaîne HTML du conteneur de la modale.
+ */
+function renderCriteriaModalContainer(contentHTML) {
+    return `
+        <div class="fixed inset-0 bg-black/40 backdrop-blur-xs flex justify-center items-center z-50" id="filter-modal-overlay">
+            <div class="bg-white rounded-3xl p-8 w-11/12 max-w-7xl h-auto flex flex-col gap-y-6 shadow-xl border-t-4 border-accent animate-fade-in" id="filter-dialog-container">
+                
+                <div class="flex flex-col gap-y-4">
+                    <div class="flex justify-between items-center">
+                        <h2 class="text-xl font-bold text-gray-800">Filtrer & Trier les tâches</h2>
+                        <span class="text-xs bg-accent/10 text-accent font-bold uppercase px-3 py-1 rounded-md">Tableau de bord</span>
+                    </div>
+                    <hr class="border-gray-100" />
+                    
+                    <form id="criteria-filter-form" class="w-full">
+                        ${contentHTML}
+                    </form>
+                </div>
+
+                <div class="flex justify-end gap-x-4 pt-4 border-t border-gray-100">
+                    <button type="button" id="criteria-cancel-btn" class="border border-gray-200 text-gray-500 rounded-xl px-6 py-2.5 text-sm font-bold hover:bg-error hover:text-white transition-all duration-200">
+                        Annuler
+                    </button>
+                    <button type="submit" form="criteria-filter-form" id="criteria-submit-btn" class="bg-accent text-white rounded-xl px-8 py-2.5 text-sm font-bold shadow-sm hover:opacity-90 transition-all duration-200">
+                        Appliquer
+                    </button>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+/**
+ * Génère l'affichage asymétrique des critères de filtrage et de tri sous forme de tableau de bord.
+ * Aligne 6 critères classiques à gauche et le panneau de catégories (CTA) à droite.
+ * * @throws {Error} Si CRITERIA_CONFIG ou la clé category_id est introuvable.
+ * @returns {string} Le composant HTML complet injecté dans le conteneur principal.
+ */
+export function renderCriteriaFilter() {
+    // 1. Extraction et rendu des 6 critères classiques (Titre, Statut, Priorité, Dates)
+    const classicalCriteria = Object.entries(CRITERIA_CONFIG).filter(([_, c]) => !c.isCTA);
+    
+    const leftGridHTML = classicalCriteria.map(([propKey, criterion]) => {
+        const optionsHTML = Object.entries(criterion.options).map(([optKey, optData]) => `
+            <li class="criteria-item cursor-pointer flex items-center justify-between rounded-xl p-2.5 border border-gray-100 bg-white transition-all duration-200 ease-in-out hover:border-accent/40 group select-none" 
+                data-property-key="${propKey}" 
+                data-property-value="${optKey}">
+                <div class="criteria-info flex justify-between items-center w-full px-1">
+                    <span class="criteria-text text-sm font-medium text-gray-600 group-hover:text-gray-900 transition-colors">${optData.label}</span>
+                    <input type="radio" name="property-choice-${propKey}" value="${optKey}" class="property-radio h-4 w-4 border-gray-300 text-accent focus:ring-accent transition-all duration-200" />
+                </div>
+            </li>
+        `).join('');
+
+        return `
+            <div class="property-group flex flex-col gap-y-2 p-4 rounded-xl bg-gray-50/60 border border-gray-100/80" data-property-target="${propKey}">
+                <div class="property-header text-[11px] font-bold text-gray-400 uppercase tracking-wider px-0.5">
+                    ${criterion.label}
+                </div>
+                <ul class="property-options-list flex flex-col gap-y-1.5">
+                    ${optionsHTML}
+                </ul>
+            </div>
+        `;
+    }).join('');
+
+    // 2. Extraction du bloc Catégorie pour en faire un panneau vertical complet
+    const categoryConfig = CRITERIA_CONFIG.category_id;
+    const rightPanelHTML = `
+        <div class="property-group flex flex-col justify-between p-5 rounded-xl bg-accent/5 border border-accent/20 h-full w-full" data-property-target="category_id">
+            <div class="flex flex-col gap-y-2">
+                <div class="property-header text-[11px] font-bold text-accent uppercase tracking-wider">
+                    ${categoryConfig.label}
+                </div>
+                <p class="text-xs text-gray-500 leading-relaxed">
+                    Associez un dossier ou un tag spécifique à votre recherche pour cibler vos tâches.
+                </p>
+            </div>
+            
+            <button type="button" 
+                    id="trigger-category-modal-btn" 
+                    class="w-full flex flex-col items-center justify-center gap-y-2.5 mt-4 rounded-xl p-5 border-2 border-dashed border-accent/30 bg-white text-center transition-all duration-200 hover:bg-white hover:border-accent hover:shadow-sm group select-none">
+                <div class="w-9 h-9 rounded-full bg-accent/10 flex items-center justify-center text-accent group-hover:bg-accent group-hover:text-white transition-all duration-200">
+                    <span class="text-xl font-bold">+</span>
+                </div>
+                <span class="text-sm font-bold text-accent">${categoryConfig.buttonText}</span>
+                <span class="text-xs bg-accent/10 text-accent px-2.5 py-1 rounded font-bold mt-1">${categoryConfig.currentSelection}</span>
+            </button>
+        </div>
+    `;
+
+    // 3. Assemblage final : gap-4 augmenté à gap-5 pour donner encore plus d'air
+    const dashboardLayoutHTML = `
+        <div class="grid grid-cols-4 gap-5 w-full items-stretch">
+            <div class="col-span-3 grid grid-cols-3 gap-4">
+                ${leftGridHTML}
+            </div>
+            <div class="col-span-1">
+                ${rightPanelHTML}
+            </div>
+        </div>
+    `;
+
+    return renderCriteriaModalContainer(dashboardLayoutHTML);
+}
+
+
+
+/**
+ * Génère le conteneur HTML de la modale de sélection des catégories (Style strict/bloquant).
+ * * @param {string} categoriesHTML - La liste des catégories fictives générée en amont.
+ * @returns {string} La chaîne HTML de la seconde modale.
+ */
+function renderCategoryModalContainer(categoriesHTML) {
+    return `
+        <div class="fixed inset-0 bg-black/60 backdrop-blur-sm flex justify-center items-center z-60" id="category-modal-overlay">
+            <div class="bg-white rounded-3xl p-8 w-11/12 max-w-2xl h-auto flex flex-col gap-y-6 shadow-2xl border-t-4 border-accent animate-scale-up" id="category-dialog-container">
+                
+                <div class="flex flex-col gap-y-4">
+                    <h3 class="text-xl font-bold text-gray-800">Choisir une catégorie</h3>
+                    
+                    <div class="relative w-full">
+                        <input type="text" 
+                            id="category-search-input" 
+                            placeholder="Rechercher une catégorie..." 
+                            class="w-full pl-4 pr-4 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:border-accent transition-all" />
+                    </div>
+                    
+                    <form id="category-selection-form" class="w-full">
+                        <ul id="category-list-container" class="grid grid-cols-2 gap-4 max-h-[280px] overflow-y-auto pr-1">
+                            ${categoriesHTML}
+                        </ul>
+                    </form>
+                </div>
+
+                <div class="flex justify-end gap-x-4 pt-4 border-t border-gray-100">
+                    <button type="button" id="category-cancel-btn" class="border border-gray-200 text-gray-500 rounded-xl px-6 py-2.5 text-sm font-bold hover:bg-error hover:text-white transition-all duration-200">
+                        Annuler
+                    </button>
+                    <button type="submit" form="category-selection-form" id="category-submit-btn" class="bg-accent text-white rounded-xl px-8 py-2.5 text-sm font-bold shadow-sm hover:opacity-90 transition-all duration-200">
+                        Valider la catégorie
+                    </button>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+
+
+/**
+ * Génère l'interface de la modale de catégories avec les données réelles de l'utilisateur.
+ * @param {Array<Object>} userCategories - Le tableau des catégories récupérées du localStorage/state.
+ * @returns {string} Le composant HTML complet.
+ */
+export function renderCategorySelection(userCategories = []) {
+    // Si l'utilisateur n'a pas encore de catégories, on évite un rendu vide
+    console.log(userCategories)
+    if (userCategories.length === 0) {
+        return renderCategoryModalContainer(`
+            <li class="col-span-2 text-center py-6 text-sm text-gray-400 italic">
+                Aucune catégorie disponible.
+            </li>
+        `);
+    }
+
+    const categoriesHTML = userCategories.map(cat => `
+        <li class="category-item cursor-pointer flex items-center justify-between rounded-xl p-3.5 border border-gray-100 bg-gray-50/50 transition-all duration-200 hover:border-accent/40 hover:bg-white group select-none">
+            <label class="flex items-center gap-x-3 w-full cursor-pointer">
+                <input type="radio" name="category-choice" value="${cat.id}" class="category-radio h-4 w-4 border-gray-300 text-accent focus:ring-accent transition-all duration-200" />
+                
+                <span class="w-3 h-3 rounded-full shrink-0 display-inline-block" style="background-color: ${cat.color || '#64748B'}"></span>
+                
+                <span class="text-sm font-semibold text-gray-700 group-hover:text-gray-900 transition-colors">${cat.name}</span>
+            </label>
+        </li>
+    `).join('');
+
+    return renderCategoryModalContainer(categoriesHTML);
+}

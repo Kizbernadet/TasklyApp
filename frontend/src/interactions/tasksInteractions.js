@@ -33,6 +33,16 @@ let tasksProperties = [];
  */
 let filteredTasks = [];
 
+/** * Le State des catégories (reçu du serveur et synchronisé en local)
+ * @type {Array<Object>} 
+ */
+let categoriesState = JSON.parse(localStorage.getItem("tasks_categories")) || [];
+
+/** * Le State Filtré (ce qui est réellement affiché après tri ou filtre)
+ * @type {Array<Object>} 
+ */
+let filteredcategories = [];
+
 
 function initializeTasks(fetchedData) {
     tasksState = fetchedData;
@@ -40,7 +50,7 @@ function initializeTasks(fetchedData) {
     if (tasksState.length > 0) {
         tasksProperties = Object.keys(tasksState[0]);
     } else {
-        tasksProperties = [ 'title', 'status', 'priority', 'deadline', 'category_id','created_at',  'updated_at' ]
+        tasksProperties = [ 'title', 'status', 'priority', 'deadline', 'category_id','created_at',  'updated_at' ]; 
     }
 
     filteredTasks = [...tasksState];
@@ -333,9 +343,11 @@ export function initTasksEvents() {
                 console.log("Action : Clic sur Filtrer");
                 
                 console.log("[ TASKS NON FILTRES ]", tasksState); 
-                console.log("[ TASKS CRITERIAS ]", tasksProperties); 
-                console.log("[ TASKS FILTRES ]", filteredTasks); 
+                //console.log("[ CRITERIAS ]", tasksProperties); 
+                //console.log("[ TASKS FILTRES ]", filteredTasks); 
+                console.log("[ CATEGORIES ]", categoriesState); 
                 console.log("[OUVERTURE DE CRITERIA DIALOG]")
+                openDialog("criteriaFilter"); 
             }
         });
     }
