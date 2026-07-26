@@ -50,26 +50,6 @@ Technologies:
 
 ---
 
-## Variables d'environnement
-
-Créer un fichier `.env` dans `backend/` contenant au minimum :
-
-```
-# Serveur
-PORT=3000
-
-# PostgreSQL
-DB_NAME=taskly_db
-DB_USER=taskly_user
-DB_PASSWORD=supersecret
-DB_HOST=127.0.0.1
-DB_PORT=5432
-
-# JWT
-JWT_SECRET=uneCleTrèsSecrete
-JWT_EXPIRES_IN=1d
-```
-
 Note : adapter les valeurs à votre contexte. `process.env` est lu par `backend/config/database.js` et par les contrôleurs d'authentification.
 
 ---
