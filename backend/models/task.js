@@ -48,7 +48,6 @@ const Task = sequelize.define('Task', {
     category_id: {
         type: DataTypes.INTEGER, 
         allowNull: true, // Optionnel, comme on l'a dit !
-        defaultValue: null, 
         references: {
             model: 'categories', 
             key: 'id'

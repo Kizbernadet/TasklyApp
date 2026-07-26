@@ -1,41 +1,48 @@
-// Importation des modules 
+// Chargement des variables d'environnement
+import "dotenv/config";
+
+// Importation des modules
 import express from "express";
 import cors from "cors";
-import dotenv from "dotenv";
 import cookieParser from "cookie-parser";
 
+// Configuration de la base de données
 import sequelize from "./config/database.js";
 
+// Chargement des modèles et des associations Sequelize
+import "./models/index.js";
+
+// Importation des routes
 import authRoutes from "./routes/authRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import taskRoutes from "./routes/taskRoutes.js";
 import categoryRoutes from "./routes/categoryRoutes.js";
 import noteRoutes from "./routes/noteRoutes.js";
 
-
-// Configuration
-dotenv.config();
-
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 
+// =======================
 // Middlewares
+// =======================
 
 // Autorisation des requêtes venant du frontend React/Vite
 app.use(cors({
-    origin: "http://localhost:5173", // L'adresse exacte de ton projet Vite
-    credentials: true                // INDISPENSABLE pour accepter les cookies (JWT)
+    origin: "http://localhost:5173", // Adresse du frontend
+    credentials: true                // Indispensable pour les cookies (JWT)
 }));
 
-// Permet de recevoir des données JSON dans les requêtes
+// Permet de recevoir des données JSON
 app.use(express.json());
 
 // Permet de lire les cookies envoyés par le navigateur
 app.use(cookieParser());
 
 
-// Routing
+// =======================
+// Routes
+// =======================
 
 app.use("/auth", authRoutes);
 app.use("/user", userRoutes);
@@ -44,43 +51,43 @@ app.use("/categories", categoryRoutes);
 app.use("/notes", noteRoutes);
 
 
-// Route de test du serveur
+// =======================
+// Route de test
+// =======================
 
-app.get("/test", (req, res) => { 
+app.get("/test", (req, res) => {
     res.status(200).json({
-        message: "C'est mon serveur qui fonctionne"
+        message: "C'est mon serveur qui fonctionne."
     });
 });
 
 
-// Lancement du serveur
+// =======================
+// Démarrage du serveur
+// =======================
 
 const startServer = async () => {
-
     try {
-
-        // Vérification de la connexion avec PostgreSQL (Neon)
+        // Vérification de la connexion à PostgreSQL (Neon)
         await sequelize.authenticate();
+        console.log("✅ Connexion à PostgreSQL réussie.");
 
-        console.log("Connexion à PostgreSQL réussie ✅");
-
+        // Synchronisation des modèles avec la base de données
+        // En développement uniquement.
+        await sequelize.sync({ alter: true });
+        console.log("✅ Base de données synchronisée.");
 
         // Démarrage du serveur Express
         app.listen(PORT, () => {
-            console.log(`Mon serveur tourne sur le port ${PORT}`);
+            console.log(`🚀 Serveur démarré sur le port ${PORT}`);
         });
 
-
     } catch (error) {
-
-        console.error(
-            "Erreur de connexion à PostgreSQL ❌ :",
-            error.message
-        );
+        console.error("❌ Erreur lors du démarrage de l'application :");
+        console.error(error);
 
         process.exit(1);
     }
 };
-
 
 startServer();
