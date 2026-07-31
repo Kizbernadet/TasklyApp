@@ -29,8 +29,8 @@ const PORT = process.env.PORT || 8080;
 
 // Autorisation des requêtes venant du frontend React/Vite
 app.use(cors({
-    origin: "http://localhost:5173", // Adresse du frontend
-    credentials: true                // Indispensable pour les cookies (JWT)
+    origin: process.env.FRONTEND_URL, // Adresse du frontend
+    credentials: true // Indispensable pour les cookies (JWT)
 }));
 
 // Permet de recevoir des données JSON
