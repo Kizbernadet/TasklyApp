@@ -4,13 +4,16 @@
    ========================================================================== */
 
 import { openDialog, httpDialogConfigs } from "../dialogRouter";
+import { API_URL } from "../config/api";
 
 /**
  * =============================================
  * VARIABLES ET ÉTATS (STATE)
  * =============================================
  */
-const API_CATEGORIES_ENDPOINT = "http://localhost:3000/categories/";
+
+const API_CATEGORIES_ENDPOINT = `${API_URL}/categories`;
+
 
 /** * Le State des catégories (reçu du serveur et synchronisé en local)
  * @type {Array<Object>} 

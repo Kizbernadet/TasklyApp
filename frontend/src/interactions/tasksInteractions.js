@@ -7,6 +7,7 @@ import { createTaskCard } from "../components/taskCard";
 import { openDialog, httpDialogConfigs } from "../dialogRouter";
 import { tryFetchCategories } from "./categoryInteractions";
 import { sortTasksByDate, sortTasksByCriterion } from "../utils/utils";
+import { API_URL } from "../config/api";
 
 
 /**
@@ -16,7 +17,7 @@ import { sortTasksByDate, sortTasksByCriterion } from "../utils/utils";
  */
 
 /** @type {string} Url absolue pour l'API des tâches */
-const API_TASKS_ENDPOINT = "http://localhost:3000/tasks/"; 
+const API_TASKS_ENDPOINT = `${API_URL}/tasks/`; 
 
 /** * Le State Source (toujours propre, reçu du serveur)
  * @type {Array<Object>} 
