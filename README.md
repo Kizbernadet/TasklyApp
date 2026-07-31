@@ -103,7 +103,7 @@ Remarque : si vous préférez laisser Sequelize créer les tables, vous pouvez a
 npm run dev
 ```
 
-Le backend écoute par défaut sur `http://localhost:3000` (modifiable via `PORT`).
+Le backend écoute par défaut sur `https://taskly-production-6bf8.up.railway.app (modifiable via `PORT`).
 
 ---
 
@@ -117,7 +117,7 @@ npm install
 npm run dev
 ```
 
-2. Par défaut Vite démarre sur `http://localhost:5173`. Le frontend fait des requêtes vers `http://localhost:3000` (voir constantes `API_*` dans `frontend/src/...`).
+2. Par défaut Vite démarre sur `http://localhost:5173`. Le frontend fait des requêtes vers `https://taskly-production-6bf8.up.railway.app` (voir constantes `API_*` dans `frontend/src/...`).
 
 Important : les appels fetch côté client utilisent `credentials: 'include'` (pour envoyer/recevoir le cookie JWT). Le backend doit permettre les cookies cross-site.
 

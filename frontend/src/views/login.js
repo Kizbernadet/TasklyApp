@@ -2,12 +2,13 @@
    IMPORTATIONS
    ============================================================ */
    import { openDialog, httpDialogConfigs } from "../dialogRouter.js";
+   import { API_URL } from "../config/api";
 
 /* ============================================================
    VARIABLES GLOBALES (ENDPOINTS)
    ============================================================ */
-const loginUrl = "http://localhost:3000/auth/login"; 
-const signUpUrl = "http://localhost:3000/auth/signup";
+const loginUrl = `${API_URL}/auth/login`; 
+const signUpUrl = `${API_URL}/auth/signup`;
 
 /* ============================================================
    FONCTIONS 
