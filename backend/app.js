@@ -70,20 +70,20 @@ const startServer = async () => {
     try {
         // Vérification de la connexion à PostgreSQL (Neon)
         await sequelize.authenticate();
-        console.log("✅ Connexion à PostgreSQL réussie.");
+        console.log("Connexion à PostgreSQL réussie.");
 
         // Synchronisation des modèles avec la base de données
         // En développement uniquement.
         await sequelize.sync({ alter: true });
-        console.log("✅ Base de données synchronisée.");
+        console.log("Base de données synchronisée.");
 
         // Démarrage du serveur Express
         app.listen(PORT, () => {
-            console.log(`🚀 Serveur démarré sur le port ${PORT}`);
+            console.log(`Serveur démarré sur le port ${PORT}`);
         });
 
     } catch (error) {
-        console.error("❌ Erreur lors du démarrage de l'application :");
+        console.error("Erreur lors du démarrage de l'application :");
         console.error(error);
 
         process.exit(1);

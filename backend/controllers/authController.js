@@ -13,16 +13,33 @@ export const login = async (req, res) => {
             include: [Role] 
         });
 
+        console.log("ACCOUNT : ", account)
+
         // 2. Si le compte n'existe pas
+
         if (!account) {
-            return res.status(401).json({ message: 'Identifiants invalides' });
+            return res.status(401).json({
+                success: false,
+                error: {
+                    code: "ACCOUNT_NOT_FOUND",
+                    field: "email",
+                    message: "Aucun compte ne correspond à cette adresse e-mail."
+                }
+            });
         }
 
         // 3. Comparer le mot de passe (Clair vs Hash)
         const isMatch = await bcrypt.compare(password, account.password_hash);
-        
+
         if (!isMatch) {
-            return res.status(401).json({ message: 'Identifiants invalides' });
+            return res.status(401).json({
+                success: false,
+                error: {
+                    code: "INVALID_PASSWORD",
+                    field: "password",
+                    message: "Le mot de passe fourni est incorrect."
+                }
+            });
         }
 
         // 4. Générer le JWT
@@ -88,7 +105,7 @@ export const signup = async (req, res) => {
         // 4. SI TOUT EST OK : On valide définitivement (Commit)
         await t.commit();
 
-        res.status(201).json({ message: "Utilisateur créé avec succès !" });
+        res.status(201).json({ message: "Utilisateur créé avec succès" });
 
     } catch (error) {
         // 5. SI UNE ERREUR SURVIENT : On annule tout (Rollback)
