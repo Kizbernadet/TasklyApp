@@ -62,7 +62,7 @@ export const login = async (req, res) => {
 
         // On renvoie quand même une réponse JSON pour confirmer au client
         res.json({
-            message: 'Connexion réussie',
+            message: 'connexion reussie',
             user: { email: account.email, role: account.Role.name }
         });
 
@@ -117,13 +117,25 @@ export const signup = async (req, res) => {
     }
 };
 
-export const logout = async(req, res) => {
+// export const logout = async(req, res) => {
 
-    // res.clearCookie prend le nom du cookie à supprimer
+//     // res.clearCookie prend le nom du cookie à supprimer
+//     res.clearCookie('token', {
+//         httpOnly: true,
+//         secure: false, // À mettre à 'true' quand tu seras en HTTPS (production)
+//         sameSite: 'lax'
+//     });
+
+//     return res.status(200).json({ message: 'Déconnexion réussie' });
+// };
+
+export const logout = async (req, res) => {
+
+    // Les options doivent correspondre à celles utilisées lors du res.cookie() au login
     res.clearCookie('token', {
         httpOnly: true,
-        secure: false, // À mettre à 'true' quand tu seras en HTTPS (production)
-        sameSite: 'lax'
+        secure: true,   // Doit correspondre au login (true en HTTPS ou selon ton env)
+        sameSite: 'none' // Doit correspondre au login
     });
 
     return res.status(200).json({ message: 'Déconnexion réussie' });
