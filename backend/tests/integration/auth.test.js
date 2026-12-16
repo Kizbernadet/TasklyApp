@@ -17,18 +17,28 @@
  */
 
 // Importation des modules
+import 'dotenv/config';
 import { randomUUID } from "node:crypto";
 
-const API_URL = "http://localhost:8080";
-const LOGIN_URL = `${API_URL}/auth/login`; 
-const LOGOUT_URL = `${API_URL}/auth/logout`; 
-const SIGNUP_URL = `${API_URL}/auth/signup`; 
+const baseUrl = process.env.API_URL || `http://localhost:${process.env.PORT || 8080}`;
 
-// Administrateur Testeur 
+// Administrateur testeur (utilisé comme repli si TEST_ADMIN_* n'est pas défini dans .env)
 const ADMIN_ACCOUNTS = {
-    "email": "admin@taskly.com", 
-    "password" : "admin_password_123"
-}
+    email: "admin@taskly.com",
+    password: "admin_password_123"
+};
+
+// Récupère les variables d'environnement si présentes, sinon utilise ADMIN_ACCOUNTS
+const adminCredentials = {
+    email: process.env.TEST_ADMIN_EMAIL || ADMIN_ACCOUNTS.email,
+    password: process.env.TEST_ADMIN_PASSWORD || ADMIN_ACCOUNTS.password
+};
+
+const LOGIN_URL = `${baseUrl}/auth/login`; 
+const LOGOUT_URL = `${baseUrl}/auth/logout`; 
+const SIGNUP_URL = `${baseUrl}/auth/signup`; 
+
+
 
 const TEST_ACCOUNTS = {
     "invalid_pwd_user" : {
@@ -55,8 +65,8 @@ const generateTestUser = () => {
 const signupUser = generateTestUser();
 
 const EXISTING_USER = {
-    email: ADMIN_ACCOUNTS.email,
-    password: ADMIN_ACCOUNTS.password
+    email: adminCredentials.email,
+    password: adminCredentials.password
 };
 
 
@@ -66,8 +76,8 @@ describe("TASKLY - Vérification sur l'authentification | Compte avec des donné
 
         // --- 1. ARRANGE : Définition des identifiants valides ---
         const credentials = {
-            email: ADMIN_ACCOUNTS.email,
-            password: ADMIN_ACCOUNTS.password
+            email: adminCredentials.email,
+            password: adminCredentials.password
         };
 
         // --- 2. ACT : Envoi de la requête de connexion administrateur ---
@@ -83,12 +93,11 @@ describe("TASKLY - Vérification sur l'authentification | Compte avec des donné
 
         // --- 3. ASSERT : Vérifications du statut, du message, des données utilisateur et de la sécurité du cookie ---
         expect(response.status).toBe(200);
-
         expect(data.message).toBe(
             "connexion reussie"
         );
 
-        expect(data.user.email).toBe(ADMIN_ACCOUNTS.email);
+        expect(data.user.email).toBe(adminCredentials.email);
         expect(data.user.role).toBe("admin");
 
         const tokenCookie = cookies.find(
@@ -165,8 +174,8 @@ describe("TASKLY - Vérification de la déconnexion", () => {
         
         // --- 1. ARRANGE : Préparation des identifiants admin ---
         const credentials = {
-            email: ADMIN_ACCOUNTS.email,
-            password: ADMIN_ACCOUNTS.password
+            email: adminCredentials.email,
+            password: adminCredentials.password
         };
 
         // --- 2. ACT (Étape A) : Connexion pour que le serveur pose le cookie sécurisé ---
