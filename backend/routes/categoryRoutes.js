@@ -32,7 +32,7 @@ router.use(authMiddleware);
 // Réponse attendue : 200 OK avec le message de confirmation
 router.get('/test', (req, res) => {
     res.status(200).json({
-        message: "Mon route fonctionne"
+        message: "connexion reussie | la route fonctionne"
     });
 });
 

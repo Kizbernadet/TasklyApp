@@ -16,9 +16,9 @@ const Category = sequelize.define('Category', {
     color: {
         type: DataTypes.STRING(10), 
         allowNull: false, 
-        defaultValue: "#fff", 
+        defaultValue: "#FFFFFF", 
         validate: {
-            isIn : [['#fff', '#2563EB', '#10B981', '#EF4444', '#F59E0B', '#8B5CF6', '#64748B']]
+            isIn : [['#FFFFFF', '#2563EB', '#10B981', '#EF4444', '#F59E0B', '#8B5CF6', '#64748B']]
         } 
     }, 
     user_id: {

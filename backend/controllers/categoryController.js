@@ -3,6 +3,9 @@
 // et de `User` pour faire le lien entre le compte connecté (`accountId`) et le profil métier (`user.id`).
 import { Category, User } from '../models/index.js';
 
+
+
+
 /**
  * Crée une nouvelle catégorie rattachée au profil de l'utilisateur connecté.
  * Route attendue : POST /categories/
@@ -24,11 +27,11 @@ export const createCategory = async (req, res) => {
         }
 
         // 4. Création de la catégorie en base de données via Sequelize
-        // - `color` prend la valeur fournie ou, à défaut, le bleu `#3b82f6`
+        // - `color` prend la valeur fournie ou, à défaut, le bleu `#2563EB`
         // - `user_id` force l'appartenance de la catégorie à l'utilisateur connecté (sécurité)
         const newCategory = await Category.create({
             name,
-            color: color || '#3b82f6',
+            color: color || '#2563EB',
             user_id: user.id
         });
 
