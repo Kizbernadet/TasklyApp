@@ -15,7 +15,11 @@
     "db:test": "node ./config/test-db.js",
     "db:check": "node ./config/check-db.js",
     "db:reset-seed": "node ./config/reset_seed_db.js", 
-    "db:test-connection": "node ./config/test-db-connection.js"
+    "db:test-connection": "node ./config/test-db-connection.js", 
+    "db:test-neon-connection": "node ./config/test-neon-connection.js", 
+    "db:neon-migrate-status": "npx sequelize-cli db:migrate:status --config config/config_neon.js", 
+    "db-neon-migrate": "npx sequelize-cli db:migrate --config config/config_neon.js"
+
   },
   "keywords": [],
   "author": "",

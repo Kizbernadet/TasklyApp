@@ -26,6 +26,23 @@ export const createCategory = async (req, res) => {
             return res.status(404).json({ message: "Profil utilisateur non trouvé." });
         }
 
+        // Vérification explicite du doublon avant l'insertion.
+        // Elle garantit une réponse 400 même si la contrainte PostgreSQL ou
+        // la traduction Sequelize ne remonte pas correctement une violation unique.
+        const existingCategory = await Category.findOne({
+            where: {
+                name,
+                user_id: user.id
+            }
+        });
+
+        if (existingCategory) {
+            return res.status(400).json({
+                status: "duplicate",
+                message: "Tu as déjà créé une catégorie avec ce nom-là !"
+            });
+        }
+
         // 4. Création de la catégorie en base de données via Sequelize
         // - `color` prend la valeur fournie ou, à défaut, le bleu `#2563EB`
         // - `user_id` force l'appartenance de la catégorie à l'utilisateur connecté (sécurité)

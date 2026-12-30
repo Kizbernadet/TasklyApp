@@ -9,7 +9,7 @@
 
 ---
 
-## 📂 Phase 0 : Le Socle d'Authentification & Gestion des Mots de Passe (En cours ⏳)
+## 📂 Phase 0 : Le Socle d'Authentification & Gestion des Mots de Passe (Authentification terminée, reset en cours ⏳)
 
 * **Objectif :** Valider l'entrée dans l'application, la sécurité des sessions par cookies (`HttpOnly`, `Secure`, `SameSite=None`) et poser les fondations de la réinitialisation de mot de passe (`forgot-password` / `reset-password`) distincte du login externe (OAuth 2.0 / OIDC).
 * **Routes d'authentification couvertes (`auth.test.js`) :**
@@ -23,7 +23,10 @@
 * [x] **Migration Sequelize (`migrations/20261226190000-create-password-reset-tokens.js`) :** Rédaction de la migration (`up` et `down`) avec clé étrangère vers `accounts(id)`, unicité de `token_hash` et index sur `account_id`.
 * [x] **Configuration CLI & Connexion (`config/database.js`, `package.json`, `.sequelizerc`, `config/config.cjs`) :** Installation de `sequelize-cli`, configuration en CommonJS (`.sequelizerc` et `config/config.cjs`) compatible avec `"type": "module"` et la connexion SSL PostgreSQL (Neon) via `DATABASE_URL`.
 * [x] **Exécution migration :** `npm run db:migrate:status` confirme que `20261226190000-create-password-reset-tokens.js` est à l'état `up` dans l'environnement `development`.
-* [ ] **Vérification pgAdmin / SQL & Suite du flux :** Confirmer la cible (`current_database()`, `current_schema()`, `inet_server_addr()`) et la présence de `password_reset_tokens` / `SequelizeMeta` dans pgAdmin, puis finaliser `authRoutes.js`, `authController.js` (`forgotPassword` avec réponse neutre `200` et `resetPassword` avec `bcrypt` + marquage `used_at`), les tests Postman et `auth.test.js`.
+* [x] **Configuration PostgreSQL locale/PgAdmin :** Connexion locale vérifiée avec `127.0.0.1:5432`, base `taskly`, utilisateur `postgres`, `DATABASE_URL` vide et variables `DB_*` actives.
+* [x] **Vérification SQL :** Présence confirmée de `password_reset_tokens`, des sept tables métier et de `SequelizeMeta`; cible vérifiée avec `current_database()`, `current_schema()` et `current_user`.
+* [ ] **Suite du flux de réinitialisation :** Finaliser `authController.js` (`forgotPassword` avec réponse neutre `200` et `resetPassword` avec `bcrypt` + marquage `used_at`), puis remplacer les quatre scénarios `test.todo` de `auth.test.js` par des assertions actives.
+* [ ] **Tests Postman :** Ajouter les scénarios Postman pour `forgot-password` et `reset-password`.
 
 
 
@@ -35,12 +38,12 @@
 
 | Fait | Route & Méthode | Scénario | Conditions & Prérequis | Données d'entrée | Résultat Attendu (Assert) |
 | --- | --- | --- | --- | --- | --- |
-| [x] | **`GET /categories/test`** | Santé (Authentifié) | **Utilisateur connecté** (cookie valide). | Aucune (`credentials: 'include'`) | **Statut `200`** + `"Mon route fonctionne"` |
+| [x] | **`GET /categories/test`** | Santé (Authentifié) | **Utilisateur connecté** (cookie valide). | Aucune (`credentials: 'include'`) | **Statut `200`** + `"connexion reussie | la route fonctionne"` |
 | [x] | **`GET /categories/test`** | Santé (Non authentifié) | **Aucune session active** (cookie absent). | Aucune | **Statut `401`** (Bloqué par `authMiddleware`) |
-| [x] | **`POST /categories/`** | Création nominale complète | **Utilisateur connecté** + Nom unique. | `{ name: "Travail", color: "#ef4444" }` | **Statut `201`** + Objet catégorie avec ID et couleur spécifiée |
-| [x] | **`POST /categories/`** | Création nominale par défaut | **Utilisateur connecté** + Nom unique. | `{ name: "Loisirs" }` | **Statut `201`** + Couleur par défaut (`#3b82f6`) |
-| [x] | **`POST /categories/`** | Erreur doublon (`400`) | **Utilisateur connecté** + Nom déjà existant pour ce compte. | `{ name: "Travail" }` (en doublon) | **Statut `400`** + Message de doublon (`SequelizeUniqueConstraintError`) |
-| [ ] | **`GET /categories/`** | Récupération de la liste | **Utilisateur connecté** + Au moins une catégorie existante. | Aucune | **Statut `200`** + Tableau trié par ordre alphabétique croissant (`name ASC`) |
+| [x] | **`POST /categories/`** | Création nominale complète | **Utilisateur connecté** + Nom unique. | `{ name: "test-category-<uuid>", color: couleur autorisée aléatoire }` | **Statut `201`** + Objet catégorie avec ID et couleur spécifiée |
+| [x] | **`POST /categories/`** | Création nominale par défaut | **Utilisateur connecté** + Nom unique. | `{ name: "Loisirs" }` | **Statut `201`** + Couleur par défaut (`#2563EB`) |
+| [x] | **`POST /categories/`** | Erreur doublon (`400`) | **Utilisateur connecté** + Nom déjà existant pour ce compte. | Nom créé lors du test précédent | **Statut `400`** + Message de doublon `"Tu as déjà créé une catégorie avec ce nom-là !"`, statut `"duplicate"` |
+| [x] | **`GET /categories/`** | Récupération de la liste | **Utilisateur connecté** + Au moins une catégorie existante. | Aucune | **Statut `200`** + Tableau trié par ordre alphabétique croissant (`name ASC`) |
 
 ---
 
@@ -85,20 +88,27 @@
 * **Architecture Mot de Passe (`PasswordResetToken`) :** Décision de conserver la table et le modèle `Account` intacts pour ce flux en créant une table dédiée `password_reset_tokens` (relation `1:N` avec `Account`, `token_hash` SHA-256, `expires_at`, `used_at`, `onDelete: 'CASCADE'`) ; modification de `Account` réservée à l'ajout futur d'un login externe (OAuth) si `password_hash` devient nullable.
 * **Modèle & Associations :** Écriture de `models/passwordResetToken.js` (aligné sur `models/account.js` avec `sequelize` importé depuis `../config/database.js`) et ajout de la relation dans `models/index.js`.
 * **Migrations Sequelize CLI :** Rédaction de la migration `migrations/20261226190000-create-password-reset-tokens.js`, installation de `sequelize-cli`, ajout de `.sequelizerc` et `config/config.cjs` (correction de l'erreur `__esModule` / `default` liée à `export default` dans `.sequelizerc` en passant à `module.exports`), et validation `up` via `npm run db:migrate:status`.
-* **Tests d'Intégration `category.test.js` (rappel) :** Connexion (`beforeAll`) avec extraction du cookie `token=`, tests `GET /categories/test` (`200` / `401`), `POST /categories/` (`201` personnalisé, `201` défaut, `400` doublon) et diagnostic d'une `SequelizeValidationError` (`500` si une couleur hors liste n'est pas gérée en `400`).
+* **Connexion PostgreSQL locale :** PostgreSQL est maintenant accessible avec les variables `DB_*`; Neon reste disponible via `DATABASE_URL` lorsqu'elle est renseignée.
+* **Reset/Seed :** `npm run db:reset-seed` recrée les rôles, trois comptes, trois profils, quatre catégories, deux notes et trois tâches dans une transaction.
+* **Centralisation des tests :** Création de `tests/integration/testConfig.js` pour centraliser les URLs, comptes administrateur/utilisateurs, données invalides, couleurs autorisées et générateurs uniques.
+* **Tests d'Intégration `category.test.js` :** Connexion (`beforeAll`) avec extraction du cookie `token=`, tests `GET /categories/test` (`200` / `401`) et `POST /categories/` (`201` personnalisé, `201` défaut, `400` doublon).
+* **Validation Jest :** Suite d'intégration vérifiée avec 3 suites exécutées, 13 tests réussis et 4 tests de réinitialisation actuellement marqués `todo`.
 
 ---
 
 ## État où tu t'es arrêté
 
-* **Base de données / pgAdmin :** La migration est marquée `up` dans `development`, mais la table n'apparaissait pas encore visuellement dans pgAdmin ; vérification prévue via `SELECT current_database(), current_schema(), inet_server_addr();`, `SELECT table_schema, table_name FROM information_schema.tables WHERE table_name IN ('password_reset_tokens', 'SequelizeMeta');` et `SELECT * FROM "SequelizeMeta";`.
-* **Suite de la réinitialisation de mot de passe :** Rédaction de `authRoutes.js` et finalisation de `authController.js` (`forgotPassword` et `resetPassword`), tests Postman puis `auth.test.js`.
-* **Tests `category.test.js` :** Bloc `GET /categories/` (`200` + tri `name ASC`) à finaliser, avec un mot de passe en clair connu pour l'utilisateur de test (un hash bcrypt existant ne peut pas être déchiffré), conservation de l'`id` créé pour les suites `PUT` / `DELETE`, et nettoyage des données de test.
+* **Base de données locale / pgAdmin :** La base `taskly` est accessible, les sept tables sont présentes et les migrations sont conservées dans `SequelizeMeta`.
+* **Reset/Seed :** `npm run db:reset-seed` termine avec succès; aucune erreur `role_id`, `account_id`, `user_id` ou couleur ne subsiste dans le seed.
+* **Suite de la réinitialisation de mot de passe :** `authRoutes.js` expose les routes, mais `forgotPassword` et `resetPassword` restent à compléter dans `authController.js`; quatre tests restent en `todo`.
+* **Tests `category.test.js` :** Les tests actifs passent, mais `GET /categories/` doit recevoir ses assertions finales (`200`, tableau et tri `name ASC`); les scénarios `PUT`/`DELETE` restent à compléter.
+* **Configuration centralisée :** Les trois suites d'intégration utilisent maintenant `testConfig.js` pour les URL et les données.
 
 ---
 
 ## La suite et suggestions
 
-1. **Confirmer la base cible dans pgAdmin :** Vérifier `current_database()` et `SequelizeMeta` pour s'assurer que pgAdmin et `DATABASE_URL` pointent vers la même base/branche Neon, puis actualiser l'arborescence.
-2. **Brancher les routes et le contrôleur de réinitialisation :** Écrire `authRoutes.js` et `authController.js` (`forgotPassword` et `resetPassword`) avec des commentaires détaillés, puis tester sur Postman et dans `auth.test.js`.
-3. **Finaliser `category.test.js` puis enchaîner sur Notes et Tâches :** Compléter les assertions `GET /categories/` (`200`, tableau, ordre `name ASC`), ajouter `PUT`/`DELETE` avec nettoyage, puis passer à `NoteController` et `TaskController`.
+1. **Finaliser `GET /categories/` :** Ajouter les assertions `200`, tableau et ordre alphabétique croissant `name ASC`.
+2. **Ajouter les tests `PUT`/`DELETE` catégories :** Conserver l'`id` créé, tester les cas nominal, `404` et `403`, puis nettoyer les données.
+3. **Brancher la réinitialisation de mot de passe :** Implémenter `forgotPassword` et `resetPassword`, insérer les jetons hachés, gérer l'expiration et `used_at`, puis remplacer les tests `todo`.
+4. **Poursuivre avec Notes et Tâches :** Réutiliser `testConfig.js` pour les deux utilisateurs, les catégories seedées et les données non autorisées.

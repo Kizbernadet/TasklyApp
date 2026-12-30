@@ -1,57 +1,25 @@
 // Importation des outils de test (ex: describe, it/test, expect, beforeAll, afterAll selon ton runner : Jest / Vitest)
 // et, si tu utilises supertest ou fetch, de ton client HTTP / application Express.
 
-// Importation des modules
-import 'dotenv/config'; // Charge automatiquement le fichier .env à la racine
-import { randomUUID } from "node:crypto";
+// Importation centralisée :
+// les URLs, les identifiants et les couleurs proviennent du fichier testConfig.js.
+// Ils sont alignés avec les comptes créés par config/reset_seed_db.js.
+import {
+    AUTH_ROUTES,
+    CATEGORY_COLORS,
+    CATEGORY_ROUTES,
+    TEST_USER_CREDENTIALS,
+    TEST_USER2_CREDENTIALS,
+    generateTestCategory
+} from "./testConfig.js";
 
-
-const baseUrl = process.env.API_URL || `http://localhost:${process.env.PORT || 8080}`;
-
-const LOGIN_URL = `${baseUrl}/auth/login`; 
-
+const LOGIN_URL = AUTH_ROUTES.login;
 const categoryRoutes = {
-    testCategory:  `${baseUrl}/categories/test`, 
-    createCategory:  `${baseUrl}/categories/`, 
-    updateCategory:  `${baseUrl}/categories/:id`, 
-    deleteCategory:  `${baseUrl}/categories/:id`, 
-    getAllCategory:  `${baseUrl}/categories/`, 
-}
-
-const CATEGORIES_COLORS = ['#FFFFFF', '#2563EB', '#10B981', '#EF4444', '#F59E0B', '#8B5CF6', '#64748B']
-
-
-// Administrateur testeur (utilisé comme repli si TEST_ADMIN_* n'est pas défini dans .env)
-const ADMIN_ACCOUNTS = {
-    email: "admin@taskly.com",
-    password: "admin_password_123"
-};
-
-const TEST_USER_ACCOUNT = {
-    email: "test@taskly.com", 
-    password: "$2b$10$b2Ev8PCJB0ZA4KkjpQSbX.2VR/Jq3.8hB.kZDCHsvnsisipBZDzym"
-}
-
-// Récupère les variables d'environnement si présentes, sinon utilise ADMIN_ACCOUNTS
-const adminCredentials = {
-    email: process.env.TEST_ADMIN_EMAIL || ADMIN_ACCOUNTS.email,
-    password: process.env.TEST_ADMIN_PASSWORD || ADMIN_ACCOUNTS.password
-};
-
-const testUserCredentials = {
-    email: process.env.TEST_ADMIN_EMAIL || ADMIN_ACCOUNTS.email,
-    password: process.env.TEST_ADMIN_PASSWORD || ADMIN_ACCOUNTS.password
-}
-
-// Fonction pour générer des données aléatoires pour créer des catégories 
-const generateTestCategory = () => {
-    const id = randomUUID();
-    const randomIndex = Math.floor(Math.random() * CATEGORIES_COLORS.length);
-
-    return {
-        name: `test-category-${id}`,
-        color: CATEGORIES_COLORS[randomIndex],
-    };
+    testCategory: CATEGORY_ROUTES.test,
+    createCategory: CATEGORY_ROUTES.create,
+    updateCategory: CATEGORY_ROUTES.update,
+    deleteCategory: CATEGORY_ROUTES.delete,
+    getAllCategory: CATEGORY_ROUTES.getAll
 };
  
 
@@ -59,12 +27,19 @@ const generateTestCategory = () => {
 describe("Tests d'intégration - Module Catégories (CategoryController)", () => {
     // Variables partagées dans le bloc `describe` (ex: cookie/agent authentifié, ID d'une catégorie créée)
     let authCookieOrAgent;
+    let secondUserAuthCookie;
+    let secondUserCategoryId;
     let createdCategory;
 
     // Les données de l'utilisateur
     const credentials = {
-        email: adminCredentials.email, 
-        password: adminCredentials.password, 
+        email: TEST_USER_CREDENTIALS.email,
+        password: TEST_USER_CREDENTIALS.password
+    };
+
+    const secondUserCredentials = {
+        email: TEST_USER2_CREDENTIALS.email,
+        password: TEST_USER2_CREDENTIALS.password
     };
 
     // --- PRÉPARATION GLOBALE DE LA SUITE ---
@@ -96,6 +71,46 @@ describe("Tests d'intégration - Module Catégories (CategoryController)", () =>
 
         // Verifier si la variable n'est pas undefined 
         expect(authCookieOrAgent).toBeDefined();
+
+        // --- ARRANGE / DEUXIÈME UTILISATEUR ---
+        // Le second compte permet de vérifier que PUT/DELETE refusent une catégorie
+        // appartenant à un autre profil utilisateur.
+        const secondUserLoginResponse = await fetch(`${LOGIN_URL}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify(secondUserCredentials)
+        });
+
+        expect(secondUserLoginResponse.status).toBe(200);
+
+        const secondUserCookies = secondUserLoginResponse.headers.getSetCookie();
+        const secondUserRawTokenCookie = secondUserCookies.find((cookie) =>
+            cookie.startsWith("token=")
+        );
+
+        expect(secondUserRawTokenCookie).toBeDefined();
+        secondUserAuthCookie = secondUserRawTokenCookie.split(";")[0];
+
+        // Récupère l'identifiant de la catégorie seedée pour le second utilisateur.
+        const secondUserCategoriesResponse = await fetch(CATEGORY_ROUTES.getAll, {
+            method: "GET",
+            headers: {
+                "Content-Type": "application/json",
+                Cookie: secondUserAuthCookie
+            },
+            credentials: "include"
+        });
+
+        expect(secondUserCategoriesResponse.status).toBe(200);
+
+        const secondUserCategories = await secondUserCategoriesResponse.json();
+        const secondUserCategory = secondUserCategories.find((category) =>
+            category.name === "Projets User 2"
+        );
+
+        expect(secondUserCategory).toBeDefined();
+        secondUserCategoryId = secondUserCategory.id;
     });
 
 
@@ -176,14 +191,6 @@ describe("Tests d'intégration - Module Catégories (CategoryController)", () =>
 
 
             // Ajout des données de la nouvelle categorie pour effectuer les tests suivants
-            createdCategory = {
-                name: data.name, 
-                color: data.color
-            }; 
-
-            // --- ASSERT ---
-            // Vérifier statut 201, la présence d'un `id`, `name`, `color`
-            // (Optionnel) Garder l'ID créé pour les tests suivants (GET, PUT, DELETE)
             expect(response.status).toBe(201);
             expect(data.id).toBeDefined();
             expect(data.id).not.toBeNull();
@@ -192,13 +199,22 @@ describe("Tests d'intégration - Module Catégories (CategoryController)", () =>
             expect(data.name).toBe(payload.name); 
             expect(data.color).toBe(payload.color); 
             expect(data.user_id).toBeDefined(); 
+
+            // --- STOCKAGE ---
+            // Conserver l'objet uniquement après validation réussie.
+            // Évite qu'une réponse 500 soit réutilisée comme données de doublon.
+            createdCategory = {
+                id: data.id,
+                name: data.name,
+                color: data.color
+            };
         });
 
         it("doit appliquer la couleur par défaut (#3b82f6) si aucune couleur n'est fournie (201)", async () => {
             // --- ARRANGE ---
             // Définir un payload contenant uniquement `name`
             const payload = { name: generateTestCategory().name };
-            const categoryDefaultColor = CATEGORIES_COLORS[1]; 
+            const categoryDefaultColor = CATEGORY_COLORS[1];
 
             // --- ACT ---
             // Envoyer POST /categories/ avec authentification
@@ -258,102 +274,238 @@ describe("Tests d'intégration - Module Catégories (CategoryController)", () =>
     });
 
     // --- 3. RÉCUPÉRATION DES CATÉGORIES (GET /categories/) ---
-    describe("GET /categories/", () => {
-        it("doit retourner la liste des catégories de l'utilisateur triée par nom croissant (200)", async () => {
+
+
+    // ==============================================================================
+    // Rôle : Vérifier la récupération (`GET /categories/`) de la liste des
+    //        catégories de l'utilisateur authentifié et contrôler le tri
+    //        alphabétique croissant sur le champ `name` (`name ASC`).
+    // Thématique : Tests d'intégration — Phase 1 (Module Catégories).
+    // Usage : À ajouter dans `tests/integration/category.test.js` ; nécessite un
+    //         utilisateur connecté avec un cookie de session valide.
+    // ==============================================================================
+    describe("TASKLY - Récupération des catégories (GET /categories/)", () => {
+
+        test("Doit retourner 200 et un tableau trié par ordre alphabétique croissant (name ASC)", async () => {
+
+            // --- 1. ARRANGE : Préparation de deux catégories au nom unique dont l'ordre
+            // alphabétique est volontairement inversé à la création pour tester le tri ---
+            const firstCategory = {
+                ...generateTestCategory(),
+                name: `zzz-test-category-${Date.now()}`
+            };
+            const secondCategory = {
+                ...generateTestCategory(),
+                name: `aaa-test-category-${Date.now()}`
+            };
+
+            // Création des deux catégories via l'API authentifiée.
+            // Point d'adaptation : selon ton runner (Jest / Node / navigateur), le cookie
+            // est transmis via `credentials: 'include'` ou via l'en-tête `Cookie` si
+            // `fetch` tourne hors navigateur.
+            const createFirstResponse = await fetch(`${CATEGORY_ROUTES.create}`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Cookie: authCookieOrAgent
+                },
+                credentials: "include",
+                body: JSON.stringify(firstCategory)
+            });
+            expect(createFirstResponse.status).toBe(201);
+
+            const createSecondResponse = await fetch(`${CATEGORY_ROUTES.create}`, {
+                method: "POST",
+                headers: {
+                   "Content-Type": "application/json",
+                    Cookie: authCookieOrAgent
+                },
+                credentials: "include",
+                body: JSON.stringify(secondCategory)
+            });
+            expect(createSecondResponse.status).toBe(201);
+
+            // --- 2. ACT : Appel de la route GET /categories/ ---
+            const response = await fetch(`${CATEGORY_ROUTES.getAll}`, {
+                method: "GET",
+                headers: {
+                    "Content-Type": "application/json",
+                    Cookie: authCookieOrAgent
+                },
+                credentials: "include"
+            });
+
+            const data = await response.json();
+
+            // Point d'adaptation : adapte l'extraction selon la forme exacte renvoyée
+            // par `CategoryController` (tableau direct `[]` ou objet `{ categories: [...] }` / `{ data: [...] }`).
+            const categories = Array.isArray(data)
+                ? data
+                : data.categories ?? data.data ?? [];
+
+            // --- 3. ASSERT : Statut 200, type tableau, présence des créations et tri name ASC ---
+            expect(response.status).toBe(200);
+            expect(Array.isArray(categories)).toBe(true);
+            expect(categories.length).toBeGreaterThanOrEqual(2);
+
+            const names = categories.map((category) => category.name);
+            const expectedSortedNames = [...names].sort((a, b) =>
+                a.localeCompare(b, "fr", { sensitivity: "base" })
+            );
+
+            expect(names).toEqual(expectedSortedNames);
+        });
+
+    });
+
+
+
+    // --- 4. MODIFICATION DE CATÉGORIE (PUT /categories/:id) ---
+    describe("PUT /categories/:id", () => {
+        it("doit mettre à jour une catégorie existante appartenant à l'utilisateur (200)", async () => {
             // --- ARRANGE ---
-            // S'assurer que la session est active (et qu'au moins des catégories existent)
+            expect(createdCategory).toBeDefined();
+            expect(createdCategory.id).toBeDefined();
+
+            const payload = {
+                name: `updated-${createdCategory.name}`,
+                color: "#10B981"
+            };
+            const url = categoryRoutes.updateCategory.replace(":id", createdCategory.id);
 
             // --- ACT ---
-            // Envoyer GET /categories/ avec authentification
-            const url = categoryRoutes.getAllCategory; 
-            const requestOptions = {
-                method: "GET", 
+            const response = await fetch(url, {
+                method: "PUT",
                 headers: {
-                    "Content-Type": "application/json", 
-                    Cookie: authCookieOrAgent, 
-                }, 
-                credentials: "include",  
-            }
-
-            const response = await fetch(url, requestOptions); 
-            const data = await response.json(); 
-
-        
+                    "Content-Type": "application/json",
+                    Cookie: authCookieOrAgent
+                },
+                credentials: "include",
+                body: JSON.stringify(payload)
+            });
+            const data = await response.json();
 
             // --- ASSERT ---
-            // Vérifier statut 200, que la réponse est un tableau, et l'ordre alphabétique (`name ASC`)
+            expect(response.status).toBe(200);
+            expect(data.message).toBe("Catégorie mise à jour avec succès.");
+            expect(data.category.id).toBe(createdCategory.id);
+            expect(data.category.name).toBe(payload.name);
+            expect(data.category.color).toBe(payload.color);
+
+            createdCategory.name = payload.name;
+            createdCategory.color = payload.color;
+        });
+
+        it("doit retourner 404 si la catégorie n'existe pas", async () => {
+            // --- ARRANGE ---
+            const url = categoryRoutes.updateCategory.replace(":id", 999999);
+
+            // --- ACT ---
+            const response = await fetch(url, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json",
+                    Cookie: authCookieOrAgent
+                },
+                credentials: "include",
+                body: JSON.stringify({ name: "Inexistante", color: "#64748B" })
+            });
+            const data = await response.json();
+
+            // --- ASSERT ---
+            expect(response.status).toBe(404);
+            expect(data.message).toBe("Catégorie non trouvée.");
+        });
+
+        it("doit retourner 403 si la catégorie appartient à un autre utilisateur", async () => {
+            // --- ARRANGE ---
+            expect(secondUserCategoryId).toBeDefined();
+            const url = categoryRoutes.updateCategory.replace(":id", secondUserCategoryId);
+
+            // --- ACT ---
+            const response = await fetch(url, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json",
+                    Cookie: authCookieOrAgent
+                },
+                credentials: "include",
+                body: JSON.stringify({
+                    name: "Modification interdite",
+                    color: "#EF4444"
+                })
+            });
+            const data = await response.json();
+
+            // --- ASSERT ---
+            expect(response.status).toBe(403);
+            expect(data.message).toBe("Accès non autorisé.");
         });
     });
 
-    // --- 4. MODIFICATION DE CATÉGORIE (PUT /categories/:id) ---
-    // describe("PUT /categories/:id", () => {
-    //     it("doit mettre à jour une catégorie existante appartenant à l'utilisateur (200)", async () => {
-    //         // --- ARRANGE ---
-    //         // Cibler un `id` de catégorie valide et préparer les nouvelles données (`name` et/ou `color`)
-
-    //         // --- ACT ---
-    //         // Envoyer PUT /categories/:id avec authentification
-
-    //         // --- ASSERT ---
-    //         // Vérifier statut 200 et les valeurs mises à jour dans la réponse
-    //     });
-
-    //     it("doit retourner 404 si la catégorie n'existe pas", async () => {
-    //         // --- ARRANGE ---
-    //         // Utiliser un `id` inexistant (ex: 999999) et un payload de mise à jour
-
-    //         // --- ACT ---
-    //         // Envoyer PUT /categories/:id avec authentification
-
-    //         // --- ASSERT ---
-    //         // Vérifier statut 404 et le message d'erreur approprié
-    //     });
-
-    //     it("doit retourner 403 si la catégorie appartient à un autre utilisateur", async () => {
-    //         // --- ARRANGE ---
-    //         // Disposer d'un `id` de catégorie appartenant à un autre utilisateur (ou simuler l'accès interdit)
-
-    //         // --- ACT ---
-    //         // Envoyer PUT /categories/:id avec la session de l'utilisateur courant
-
-    //         // --- ASSERT ---
-    //         // Vérifier statut 403 ("Accès non autorisé.")
-    //     });
-    // });
-
     // --- 5. SUPPRESSION DE CATÉGORIE (DELETE /categories/:id) ---
-    // describe("DELETE /categories/:id", () => {
-    //     it("doit supprimer une catégorie existante appartenant à l'utilisateur (200)", async () => {
-    //         // --- ARRANGE ---
-    //         // Cibler un `id` de catégorie valide appartenant à l'utilisateur courant
+    describe("DELETE /categories/:id", () => {
+        it("doit supprimer une catégorie existante appartenant à l'utilisateur (200)", async () => {
+            // --- ARRANGE ---
+            expect(createdCategory).toBeDefined();
+            expect(createdCategory.id).toBeDefined();
+            const url = categoryRoutes.deleteCategory.replace(":id", createdCategory.id);
 
-    //         // --- ACT ---
-    //         // Envoyer DELETE /categories/:id avec authentification
+            // --- ACT ---
+            const response = await fetch(url, {
+                method: "DELETE",
+                headers: {
+                    "Content-Type": "application/json",
+                    Cookie: authCookieOrAgent
+                },
+                credentials: "include"
+            });
+            const data = await response.json();
 
-    //         // --- ASSERT ---
-    //         // Vérifier statut 200 et le message de confirmation de suppression
-    //     });
+            // --- ASSERT ---
+            expect(response.status).toBe(200);
+            expect(data.message).toBe("Catégorie supprimée avec succès.");
+        });
 
-    //     it("doit retourner 404 si la catégorie n'existe pas ou a déjà été supprimée", async () => {
-    //         // --- ARRANGE ---
-    //         // Utiliser un `id` inexistant ou déjà supprimé au test précédent
+        it("doit retourner 404 si la catégorie n'existe pas ou a déjà été supprimée", async () => {
+            // --- ARRANGE ---
+            const url = categoryRoutes.deleteCategory.replace(":id", createdCategory.id);
 
-    //         // --- ACT ---
-    //         // Envoyer DELETE /categories/:id avec authentification
+            // --- ACT ---
+            const response = await fetch(url, {
+                method: "DELETE",
+                headers: {
+                    "Content-Type": "application/json",
+                    Cookie: authCookieOrAgent
+                },
+                credentials: "include"
+            });
+            const data = await response.json();
 
-    //         // --- ASSERT ---
-    //         // Vérifier statut 404
-    //     });
+            // --- ASSERT ---
+            expect(response.status).toBe(404);
+            expect(data.message).toBe("Catégorie non trouvée.");
+        });
 
-    //     it("doit retourner 403 si la catégorie appartient à un autre utilisateur", async () => {
-    //         // --- ARRANGE ---
-    //         // Cibler un `id` de catégorie appartenant à un autre utilisateur
+        it("doit retourner 403 si la catégorie appartient à un autre utilisateur", async () => {
+            // --- ARRANGE ---
+            expect(secondUserCategoryId).toBeDefined();
+            const url = categoryRoutes.deleteCategory.replace(":id", secondUserCategoryId);
 
-    //         // --- ACT ---
-    //         // Envoyer DELETE /categories/:id avec la session de l'utilisateur courant
+            // --- ACT ---
+            const response = await fetch(url, {
+                method: "DELETE",
+                headers: {
+                    "Content-Type": "application/json",
+                    Cookie: authCookieOrAgent
+                },
+                credentials: "include"
+            });
+            const data = await response.json();
 
-    //         // --- ASSERT ---
-    //         // Vérifier statut 403 ("Accès non autorisé.")
-    //     });
-    // });
+            // --- ASSERT ---
+            expect(response.status).toBe(403);
+            expect(data.message).toBe("Accès non autorisé.");
+        });
+    });
 });

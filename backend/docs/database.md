@@ -2,7 +2,12 @@
 
 ## 1. Présentation
 
-Taskly utilise PostgreSQL via Sequelize et Neon. La connexion est configurée dans `config/database.js` avec SSL, `underscored: true` et la gestion automatique des colonnes `created_at`/`updated_at`.
+Taskly utilise PostgreSQL via Sequelize. Deux modes de connexion sont pris en charge :
+
+- PostgreSQL local/PgAdmin pour le développement, via `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST` et `DB_PORT`.
+- PostgreSQL hébergé sur Neon via `DATABASE_URL`, avec SSL activé pour les URL Neon.
+
+La connexion locale actuellement vérifiée utilise `127.0.0.1:5432`, la base `taskly` et l'utilisateur `postgres`. Les modèles utilisent `underscored: true` et la gestion automatique des colonnes `created_at`/`updated_at` lorsque les timestamps sont activés.
 
 La base contient actuellement les entités suivantes :
 
@@ -15,6 +20,16 @@ La base contient actuellement les entités suivantes :
 - `tasks`
 
 Le modèle a été complété par une table dédiée aux demandes de réinitialisation de mot de passe. Cette table ne modifie pas directement `accounts`.
+
+Après le dernier reset/seed, l'état réel local est :
+
+- 2 rôles : `admin` et `user`.
+- 3 comptes : 1 administrateur et 2 utilisateurs.
+- 3 profils utilisateurs associés aux comptes.
+- 4 catégories.
+- 2 notes.
+- 3 tâches.
+- Aucun jeton de réinitialisation en attente.
 
 ## 2. MCD
 
@@ -200,21 +215,46 @@ TASK (
 
 | Entité/FK | Comportement |
 |---|---|
-| `accounts.role_id` | Référence `roles.id` |
-| `users.account_id` | Référence `accounts.id` et représente la relation 1:1 |
+| `accounts.role_id` | Référence `roles.id` avec `ON DELETE CASCADE` et `ON UPDATE CASCADE` |
+| `users.account_id` | Référence `accounts.id`, représente la relation 1:1, avec `ON DELETE CASCADE` |
 | `password_reset_tokens.account_id` | Référence `accounts.id` avec `ON DELETE CASCADE` |
 | `categories.user_id` | Référence `users.id` avec `ON DELETE CASCADE` |
-| `notes.user_id` | Référence `users.id` |
+| `notes.user_id` | Référence `users.id` avec `ON DELETE CASCADE` |
 | `tasks.user_id` | Référence `users.id` avec `ON DELETE CASCADE` |
 | `notes.category_id` | Référence `categories.id` avec suppression mise à `NULL` |
 | `tasks.category_id` | Référence `categories.id` avec suppression mise à `NULL` |
 
 Les doubles lignes `UNIQUE(name, user_id)` sur les catégories interdisent à un même utilisateur de créer deux catégories portant le même nom.
 
-## 7. Points de vigilance
+Ces règles ont été vérifiées directement dans PostgreSQL via `information_schema.referential_constraints`.
+
+## 7. Données du reset/seed
+
+Le script `config/reset_seed_db.js` recrée l'environnement de test dans une transaction :
+
+1. Il vide les tables métier avec `TRUNCATE ... RESTART IDENTITY CASCADE`.
+2. Il conserve l'historique des migrations `SequelizeMeta`.
+3. Il recrée les rôles `admin` et `user`.
+4. Il recrée trois comptes et leurs trois profils `User`.
+5. Il ajoute deux catégories au premier utilisateur.
+6. Il ajoute une catégorie au second utilisateur.
+7. Il ajoute une catégorie à l'administrateur.
+8. Il ajoute deux notes et trois tâches de référence.
+
+Les catégories utilisent uniquement les couleurs autorisées par le modèle `Category` :
+`#FFFFFF`, `#2563EB`, `#10B981`, `#EF4444`, `#F59E0B`, `#8B5CF6` ou `#64748B`.
+
+Les tâches seedées utilisent les valeurs autorisées :
+
+- `status` : `pending` ou `completed`.
+- `priority` : `low`, `medium` ou `high`.
+
+## 8. Points de vigilance
 
 - `passwordResetToken.js` ne définit pas `updated_at`, conformément à l'objectif du modèle.
 - La migration crée uniquement `created_at` pour cette table ; cela correspond au modèle avec `updatedAt: false`.
 - `roles` ne possède volontairement ni `created_at` ni `updated_at`.
 - `password_hash` reste obligatoire pour l'instant. Une authentification externe pourra être ajoutée plus tard en le rendant nullable.
-- La migration doit être vérifiée dans la même base, avec le même schéma et la même branche Neon que celle utilisée par `DATABASE_URL`.
+- Avec Neon, `DATABASE_URL` doit pointer vers la bonne branche et contenir le mot de passe actuel.
+- Avec PostgreSQL local, `DATABASE_URL` doit rester vide pour utiliser les variables `DB_*`.
+- Le statut actuel vérifié concerne la base locale `taskly`; il ne prouve pas automatiquement l'état d'une autre base Neon ou d'un autre environnement.
