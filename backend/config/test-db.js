@@ -6,8 +6,15 @@ import {
   Category, 
   Note, 
   Task 
-} from './models/index.js';
+} from '../models/index.js';
 
+// [DIAGNOSTIC À UTILISER APRÈS LA CORRECTION DE `.env`]
+// Si `sequelize.authenticate()` échoue avec `28P01`, le problème est l'utilisateur
+// ou son mot de passe, pas les tables ni les associations.
+// Avec PostgreSQL local, vérifie dans pgAdmin que l'utilisateur existe, que la base existe
+// et que le mot de passe utilisé correspond à celui configuré dans PostgreSQL.
+// En veille Neon, vérifie que `DATABASE_URL` est la copie récente fournie par Neon
+// après éventuelle réinitialisation du mot de passe du propriétaire.
 async function runDiagnostics() {
   console.log('🔍 Début du diagnostic de la base de données...');
   console.log('-----------------------------------------------');

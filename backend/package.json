@@ -8,7 +8,14 @@
     "dev": "nodemon app.js",
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
     "test:integration": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand ./tests/integration",
-    "seed": "node ./seeders/index.js"
+    "seed": "node ./seeders/index.js",
+    "db:migrate": "npx sequelize-cli db:migrate",
+    "db:migrate:status": "npx sequelize-cli db:migrate:status",
+    "db:migrate:undo": "npx sequelize-cli db:migrate:undo",
+    "db:test": "node ./config/test-db.js",
+    "db:check": "node ./config/check-db.js",
+    "db:reset-seed": "node ./config/reset_seed_db.js", 
+    "db:test-connection": "node ./config/test-db-connection.js"
   },
   "keywords": [],
   "author": "",
@@ -17,6 +24,7 @@
   "dependencies": {
     "axios": "^1.21.1",
     "bcrypt": "^6.0.0",
+    "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^17.3.1",
@@ -28,6 +36,7 @@
   },
   "devDependencies": {
     "jest": "^29.7.0",
-    "nodemon": "^3.1.11"
+    "nodemon": "^3.1.11",
+    "sequelize-cli": "^6.6.2"
   }
 }

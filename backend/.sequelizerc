@@ -1,0 +1,19 @@
+// Importation du module natif `path` pour construire des chemins absolus fiables
+// quel que soit le dossier depuis lequel la commande `sequelize-cli` est lancée
+const path = require('node:path');
+
+// `sequelize-cli` v6 attend `module.exports` dans `.sequelizerc`
+// (même lorsque `package.json` contient `"type": "module"` pour le code applicatif)
+module.exports = {
+    // Chemin vers le fichier de configuration de la base de données utilisé par la CLI
+    config: path.resolve('config', 'config.cjs'),
+
+    // Chemin vers le dossier des modèles Sequelize
+    'models-path': path.resolve('models'),
+
+    // Chemin vers le dossier contenant les fichiers de migration
+    'migrations-path': path.resolve('migrations'),
+
+    // Chemin vers le dossier contenant les seeders (données initiales)
+    'seeders-path': path.resolve('seeders')
+};

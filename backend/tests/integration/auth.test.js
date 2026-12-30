@@ -39,6 +39,8 @@ const LOGOUT_URL = `${baseUrl}/auth/logout`;
 const SIGNUP_URL = `${baseUrl}/auth/signup`; 
 
 
+const FORGOT_PASSWORD_URL = `${baseUrl}/auth/forgot-password`;
+const RESET_PASSWORD_URL = `${baseUrl}/auth/reset-password`;
 
 const TEST_ACCOUNTS = {
     "invalid_pwd_user" : {
@@ -259,4 +261,71 @@ describe("TASKLY - Vérification de la création d'un nouveau compte", () => {
         expect(data.message).toBe("Cet email est déjà utilisé.");
     }); 
    
+});
+
+
+
+describe("TASKLY - Réinitialisation de mot de passe (forgot-password / reset-password)", () => {
+
+    test("POST /auth/forgot-password doit retourner 200 avec une réponse neutre pour un compte existant", async () => {
+        // --- 1. ARRANGE ---
+        const payload = { email: adminCredentials.email };
+
+        // --- 2. ACT ---
+        const response = await fetch(FORGOT_PASSWORD_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        const data = await response.json();
+
+        // --- 3. ASSERT ---
+        // TODO : compléter les assertions (statut 200 et message neutre attendu)
+    });
+
+    test("POST /auth/forgot-password doit retourner 200 même si l'adresse e-mail n'existe pas", async () => {
+        // --- 1. ARRANGE ---
+        const payload = { email: TEST_ACCOUNTS.invalid_address_user.email };
+
+        // --- 2. ACT ---
+        const response = await fetch(FORGOT_PASSWORD_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        const data = await response.json();
+
+        // --- 3. ASSERT ---
+        // TODO : compléter les assertions (statut 200 et même réponse neutre)
+    });
+
+    test("POST /auth/reset-password doit rejeter un jeton invalide ou expiré (400)", async () => {
+        // --- 1. ARRANGE ---
+        const payload = {
+            token: "jeton-invalide-ou-expire",
+            newPassword: "New_Password_123!"
+        };
+
+        // --- 2. ACT ---
+        const response = await fetch(RESET_PASSWORD_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+
+        // --- 3. ASSERT ---
+        // TODO : compléter les assertions (statut 400 et message d'erreur attendu)
+    });
+
+    test("POST /auth/reset-password doit mettre à jour le mot de passe et permettre la connexion (200)", async () => {
+        // --- 1. ARRANGE ---
+        // Récupérer ou fournir un jeton valide généré pour un compte de test + nouveau mot de passe
+
+        // --- 2. ACT ---
+        // Appeler POST /auth/reset-password, puis tester POST /auth/login avec le nouveau mot de passe
+
+        // --- 3. ASSERT ---
+        // TODO : compléter les assertions (200 sur reset-password, 200 sur login avec nouveau mot de passe)
+    });
+
 });

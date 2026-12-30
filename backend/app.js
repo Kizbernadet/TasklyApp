@@ -68,7 +68,11 @@ app.get("/test", (req, res) => {
 
 const startServer = async () => {
     try {
-        // Vérification de la connexion à PostgreSQL (Neon)
+        // [POINT DE CONTRÔLE DE CONNEXION]
+        // Cette ligne doit réussir avant que Express ou la synchronisation ne démarre.
+        // Si elle échoue avec `28P01`, corrige d'abord `.env` : Neon/pgAdmin/PostgreSQL
+        // doivent utiliser exactement le même utilisateur, mot de passe, hôte, port et base.
+        // Ne modifie pas encore les modèles tant que cette authentification échoue.
         await sequelize.authenticate();
         console.log("Connexion à PostgreSQL réussie.");
 

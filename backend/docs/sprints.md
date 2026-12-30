@@ -51,3 +51,12 @@
   * **Cas nominal :** Suppression réussie d'une tâche existante appartenant à l'utilisateur $\rightarrow$ Statut `200` ("Tâche supprimée avec succès").
   * **Cas d'erreur 404 (Introuvable ou déjà supprimée) :** Tentative de supprimer une tâche inexistante ou non autorisée $\rightarrow$ Statut `404`.
   * **Cas d'erreur 401 (Non authentifié) $\rightarrow$ Statut `401`.**
+
+
+
+
+# Fonctionnalités à ajouter pour les prochaines versions 
+
+Dans le module Gestion des comptes - Authentification 
+- Ajouter un système de connexion avec un service externe de courriels electroniques comme Gmail, Outlook, Hotmail, etc...
+- Modifier 
