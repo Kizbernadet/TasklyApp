@@ -44,6 +44,12 @@
 | [x] | **`POST /categories/`** | Création nominale par défaut | **Utilisateur connecté** + Nom unique. | `{ name: "Loisirs" }` | **Statut `201`** + Couleur par défaut (`#2563EB`) |
 | [x] | **`POST /categories/`** | Erreur doublon (`400`) | **Utilisateur connecté** + Nom déjà existant pour ce compte. | Nom créé lors du test précédent | **Statut `400`** + Message de doublon `"Tu as déjà créé une catégorie avec ce nom-là !"`, statut `"duplicate"` |
 | [x] | **`GET /categories/`** | Récupération de la liste | **Utilisateur connecté** + Au moins une catégorie existante. | Aucune | **Statut `200`** + Tableau trié par ordre alphabétique croissant (`name ASC`) |
+| [x] | **`PUT /categories/:id`** | Mise à jour nominale | Catégorie existante appartenant à l'utilisateur courant. | `{ name, color }` | **Statut `200`** + Message de succès et catégorie mise à jour |
+| [x] | **`PUT /categories/:id`** | Catégorie inexistante | ID absent de la base. | `{ name, color }` | **Statut `404`** + `"Catégorie non trouvée."` |
+| [x] | **`PUT /categories/:id`** | Catégorie appartenant à un tiers | Catégorie du second utilisateur, session du premier utilisateur. | `{ name, color }` | **Statut `403`** + `"Accès non autorisé."` |
+| [x] | **`DELETE /categories/:id`** | Suppression nominale | Catégorie existante appartenant à l'utilisateur courant. | Aucune | **Statut `200`** + `"Catégorie supprimée avec succès."` |
+| [x] | **`DELETE /categories/:id`** | Catégorie déjà supprimée/inexistante | Même ID après suppression ou ID absent. | Aucune | **Statut `404`** + `"Catégorie non trouvée."` |
+| [x] | **`DELETE /categories/:id`** | Catégorie appartenant à un tiers | Catégorie du second utilisateur, session du premier utilisateur. | Aucune | **Statut `403`** + `"Accès non autorisé."` |
 
 ---
 
@@ -92,7 +98,8 @@
 * **Reset/Seed :** `npm run db:reset-seed` recrée les rôles, trois comptes, trois profils, quatre catégories, deux notes et trois tâches dans une transaction.
 * **Centralisation des tests :** Création de `tests/integration/testConfig.js` pour centraliser les URLs, comptes administrateur/utilisateurs, données invalides, couleurs autorisées et générateurs uniques.
 * **Tests d'Intégration `category.test.js` :** Connexion (`beforeAll`) avec extraction du cookie `token=`, tests `GET /categories/test` (`200` / `401`) et `POST /categories/` (`201` personnalisé, `201` défaut, `400` doublon).
-* **Validation Jest :** Suite d'intégration vérifiée avec 3 suites exécutées, 13 tests réussis et 4 tests de réinitialisation actuellement marqués `todo`.
+* **Validation Jest :** Suite catégories vérifiée avec 12 tests réussis. La suite globale a été vérifiée précédemment avec 17 tests réussis avant l'ajout final des étapes détaillées PUT/DELETE.
+* **Module Catégories complet :** Les parcours `GET`, `POST`, `GET liste`, `PUT` et `DELETE` sont désormais couverts. Les cas nominaux, doublon, ressource inexistante et accès interdit ont été vérifiés.
 
 ---
 
@@ -101,14 +108,28 @@
 * **Base de données locale / pgAdmin :** La base `taskly` est accessible, les sept tables sont présentes et les migrations sont conservées dans `SequelizeMeta`.
 * **Reset/Seed :** `npm run db:reset-seed` termine avec succès; aucune erreur `role_id`, `account_id`, `user_id` ou couleur ne subsiste dans le seed.
 * **Suite de la réinitialisation de mot de passe :** `authRoutes.js` expose les routes, mais `forgotPassword` et `resetPassword` restent à compléter dans `authController.js`; quatre tests restent en `todo`.
-* **Tests `category.test.js` :** Les tests actifs passent, mais `GET /categories/` doit recevoir ses assertions finales (`200`, tableau et tri `name ASC`); les scénarios `PUT`/`DELETE` restent à compléter.
+* **Tests `category.test.js` :** Les parcours `GET /categories/test`, `POST`, `GET`, `PUT` et `DELETE` sont actifs. Les cas nominal, doublon, `404`, `403` et tri `name ASC` sont vérifiés.
 * **Configuration centralisée :** Les trois suites d'intégration utilisent maintenant `testConfig.js` pour les URL et les données.
 
 ---
 
 ## La suite et suggestions
 
-1. **Finaliser `GET /categories/` :** Ajouter les assertions `200`, tableau et ordre alphabétique croissant `name ASC`.
-2. **Ajouter les tests `PUT`/`DELETE` catégories :** Conserver l'`id` créé, tester les cas nominal, `404` et `403`, puis nettoyer les données.
-3. **Brancher la réinitialisation de mot de passe :** Implémenter `forgotPassword` et `resetPassword`, insérer les jetons hachés, gérer l'expiration et `used_at`, puis remplacer les tests `todo`.
-4. **Poursuivre avec Notes et Tâches :** Réutiliser `testConfig.js` pour les deux utilisateurs, les catégories seedées et les données non autorisées.
+1. **Indispensable — Brancher la réinitialisation de mot de passe :** Implémenter `forgotPassword` et `resetPassword`, insérer les jetons hachés, gérer l'expiration et `used_at`, puis remplacer les quatre tests `todo`.
+2. **Indispensable — Améliorer les validations catégories :** Gérer `SequelizeValidationError` lors d'un `PUT` afin qu'un nom vide ou une couleur hors liste retourne `400` au lieu de `500`.
+3. **Indispensable — Finaliser les tests Notes :** Vérifier la création minimale, la catégorie optionnelle, le contenu obligatoire, l'isolation par utilisateur et le tri favoris/récents.
+4. **Indispensable — Finaliser les tests Tâches :** Vérifier les statuts/priorités, la catégorie autorisée, l'isolation par utilisateur, `PATCH` et `DELETE`.
+
+---
+
+## Fonctionnalités à prévoir
+
+| Fonctionnalité | Classification | Raison |
+|---|---|---|
+| Archivage automatique des anciens jetons de reset | Indispensable sécurité | Réduit la durée d'exposition et empêche plusieurs jetons actifs pour un même compte |
+| Envoi réel de l'e-mail de réinitialisation | Indispensable métier | Permet au processus `forgot-password` d'être utilisable hors tests |
+| Vérification explicite du doublon lors d'un `PUT` catégorie | Indispensable fiabilité | Évite de compter sur la traduction PostgreSQL/Sequelize d'une violation unique |
+| Pagination des listes catégories, notes et tâches | Évolution ultérieure | Utile pour de grands volumes, sans nécessité pour les données actuelles |
+| Recherche ou filtres avancés | Évolution ultérieure | Amélioration UX après stabilisation des CRUD principaux |
+| Soft delete / corbeille | Évolution ultérieure | Demande produit non nécessaire pour les erreurs actuelles de suppression |
+| Interface de gestion des rôles | Hors sprint actuel | Un rôle `admin`/`user` suffit pour les permissions actuelles |
